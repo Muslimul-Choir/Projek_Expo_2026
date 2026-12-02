@@ -1,6 +1,8 @@
 # Smart To-Do
 
-Aplikasi desktop untuk mengatur tugas pribadi, pekerjaan, rumah, dan kegiatan lainnya (Python + Tkinter). Tanpa database dan tanpa login — aplikasi langsung membuka ringkasan.
+Aplikasi desktop modern untuk mengatur tugas pribadi, pekerjaan, rumah, keuangan, dan kegiatan lainnya (Python + Tkinter). Tanpa database dan tanpa login — aplikasi langsung membuka ringkasan dengan tampilan **glossy premium**, mode gelap/terang, serta animasi interaktif.
+
+> **Made by [ruchels](https://github.com/ruchels)**
 
 ## Menjalankan
 ```
@@ -10,10 +12,16 @@ Butuh Python 3.10+ (Tkinter sudah termasuk di installer Windows). Tidak ada libr
 Saat pertama dijalankan, 5 tugas contoh dimuat. Data disimpan otomatis di `data/tasks.json`. Jika ditemukan `tasks.json` lama di folder utama, isinya disalin ke lokasi baru dan file lama dibiarkan sebagai cadangan.
 Python membuat folder `__pycache__` dan file `.pyc` secara otomatis sebagai cache bytecode; keduanya bukan source code, aman dihapus, dan diabaikan Git.
 
-## Fitur
-Ringkasan statistik dan kalender tenggat, daftar tugas dengan kategori serta pencarian/filter, tambah dan ubah tugas dengan validasi, mode fokus, dan pengingat otomatis tiap 30 detik.
+## Fitur Utama
+- **UI Glossy Premium & Animasi**: Tombol pill glossy dengan efek hover halus, notifikasi toast mengambang (*slide-in/out*), animasi konfeti saat tugas selesai, serta progres ring (*donut chart*) beranimasi.
+- **Mode Gelap & Terang (*Dark / Light Mode*)**: Beralih tema secara instan melalui tombol di sidebar.
+- **Dashboard & Tambah Cepat (Quick Add)**: Ringkasan statistik, progres penyelesaian, kalender tenggat interaktif, dan input *Tambah Cepat* lengkap dengan pilihan kategori, jam, serta prioritas.
+- **Daftar Tugas & Manajemen Lengkap**: Pencarian kata kunci, filter kategori/status/prioritas, modal detail tugas, buka kembali tugas selesai, bersihkan tugas selesai, serta ekspor ke CSV.
+- **Form Tugas dengan Pemilih Tanggal & Jam**: Popup kalender (*Pilih tanggal*) dan pemilih jam interaktif (*Pilih jam* 00–23 & menit kelipatan 5) beserta tombol preset cepat.
+- **Mode Fokus & Timer Pomodoro**: Rekomendasi tugas prioritas berikutnya, daftar antrean tugas, dan timer Pomodoro melingkar (*25m Fokus*, *15m Cepat*, *5m Rehat*).
+- **Pengingat Otomatis**: Pemeriksaan berkala setiap 30 detik dengan daftar tugas mendekati tenggat dan terlambat, plus pintasan keyboard (`Ctrl+N`, `Ctrl+F`, `F5`).
 
-## Alur aplikasi
+## Alur Aplikasi
 1. `main.py` membuat `SmartTodoApp`; aplikasi memuat `data/tasks.json` atau data contoh.
 2. Halaman GUI membaca dan menampilkan tugas melalui `TaskManager`.
 3. Saat tugas disimpan, `validate_task_form()` memeriksa input. `TaskManager` memperbarui data, menyimpannya ke JSON, lalu memberi tahu halaman untuk diperbarui.
@@ -23,7 +31,8 @@ Ringkasan statistik dan kalender tenggat, daftar tugas dengan kategori serta pen
 - `models/task.py` — `BaseTask` (parent) dan `Task` (child, override `describe()`).
 - `core/task_manager.py` — CRUD, statistik, tenggat, mode fokus, **pencarian ID rekursif** (`_binary_search`).
 - `core/reminder_manager.py` — cek tenggat dan mencegah popup berulang.
-- `gui/application.py` — pengendali aplikasi, navigasi, dan pengingat berkala.
+- `gui/application.py` — pengendali aplikasi, navigasi, timer Pomodoro, tema, dan pengingat berkala.
+- `gui/animations.py` — helper animasi Canvas, tombol pill glossy, toast notification, dan konfeti.
 - `gui/` — pembangun halaman, kalender, konstanta tampilan, dan tema; halaman bukan class.
 - `utils/validators.py` — validasi input form dan ID tugas.
 - `main.py` — titik masuk aplikasi.

@@ -77,18 +77,37 @@ class TaskManager:
         self._notify()
         return task
 
+    def reopen_task(self, task_id):
+        task = self._get_or_raise(task_id)
+        task.reopen()
+        self._notify()
+        return task
+
+    def clear_completed(self):
+        remaining = [task for task in self._tasks if not task.is_completed()]
+        removed_count = len(self._tasks) - len(remaining)
+        if removed_count:
+            self._tasks = remaining
+            self._notify()
+        return removed_count
+
+    def subjects(self):
+        return sorted({task.subject for task in self._tasks if task.subject})
+
     # ---------- pengurutan, pencarian, filter ----------
     def sorted_by_deadline(self, tasks=None):
         return sorted(self._tasks if tasks is None else tasks,
                       key=lambda task: (task.deadline, PRIORITY_RANK[task.priority]))
 
-    def search(self, keyword="", status="All", priority="All"):
+    def search(self, keyword="", status="All", priority="All", subject="All"):
         normalized_keyword = (keyword or "").strip().lower()
         matching_tasks = []
         for task in self._tasks:
             if status != "All" and task.status != status:
                 continue
             if priority != "All" and task.priority != priority:
+                continue
+            if subject != "All" and task.subject != subject:
                 continue
             searchable_fields = (task.title, task.subject, task.description)
             if normalized_keyword and all(

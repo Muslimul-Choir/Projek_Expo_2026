@@ -104,6 +104,9 @@ class Task(BaseTask):
     def complete(self):
         self._status = "Completed"
 
+    def reopen(self):
+        self._status = "Pending"
+
     def is_completed(self):
         return self._status == "Completed"
 

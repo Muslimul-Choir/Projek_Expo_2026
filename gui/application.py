@@ -1,20 +1,26 @@
 """Pengendali aplikasi Smart To-Do."""
+import csv
 import os
 import tkinter as tk
 from calendar import monthrange
 from datetime import datetime
-from tkinter import messagebox
+from tkinter import filedialog, messagebox
 
 from core.reminder_manager import ReminderManager
 from core.task_manager import TaskManager
+from gui.animations import launch_confetti, show_toast
 from gui.constants import MONTHS_SHORT
-from gui.dashboard import build_dashboard, render_calendar
+from gui.dashboard import build_dashboard, render_calendar, render_progress_ring
 from gui.focus_page import build_focus_page
 from gui.reminder_page import build_reminder_page
-from gui.sidebar import build_sidebar, set_active_sidebar_item
-from gui.task_page import build_task_form_window, build_task_page
+from gui.sidebar import build_sidebar, set_active_sidebar_item, update_sidebar_badges
+from gui.task_page import (
+    build_task_detail_window, build_task_form_window, build_task_page,
+)
 from gui.theme import (
-    BG, PRIORITY_COLORS, PRIORITY_LABELS, STATUS_LABELS, setup_styles,
+    BG, BLUE, BORDER, DARK_BG, DARK_CARD, DARK_MUTED, DARK_TEXT, FONT,
+    GREEN, MUTED, NAVY, PRIORITY_COLORS, PRIORITY_LABELS, STATUS_LABELS,
+    TEXT, WHITE, setup_styles,
 )
 from utils.validators import ValidationError, validate_task_form, validate_task_id
 
@@ -30,16 +36,25 @@ class SmartTodoApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Smart To-Do | Pengelola Tugas")
-        self.geometry("1100x700")
-        self.minsize(900, 600)
+        self.geometry("1180x740")
+        self.minsize(960, 640)
         self.configure(bg=BG)
         setup_styles(self)
 
         self.manager = TaskManager()
         self._form_window = None
+        self._detail_window = None
         self._date_picker_window = None
+        self._time_picker_window = None
         self.date_value = None
         self.editing_id = None
+
+        self._pomodoro_total_seconds = 25 * 60
+        self._pomodoro_remaining_seconds = 25 * 60
+        self._pomodoro_running = False
+        self._pomodoro_after = None
+        self._dark_mode = False
+
         self._load_data()
         self.reminder = ReminderManager(self.manager)
         self.manager.add_listener(self._on_data_changed)
@@ -53,7 +68,13 @@ class SmartTodoApp(tk.Tk):
         }
         for page in self.pages.values():
             page.grid(row=0, column=0, sticky="nsew")
+
+        self.bind("<Control-n>", lambda _event: self.add_task())
+        self.bind("<Control-f>", lambda _event: self._focus_search())
+        self.bind("<F5>", lambda _event: self.check_now())
+
         self.show_page("dashboard")
+        self._render_pomodoro()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._closing = False
         self._reminder_after = self.after(1500, self._reminder_tick)
@@ -88,14 +109,26 @@ class SmartTodoApp(tk.Tk):
     def _on_close(self):
         self._closing = True
         self.cancel_form()
-        if self._reminder_after is not None:
+        if self._detail_window is not None:
             try:
-                self.after_cancel(self._reminder_after)
+                if self._detail_window.winfo_exists():
+                    self._detail_window.destroy()
             except tk.TclError:
                 pass
-            self._reminder_after = None
+            self._detail_window = None
+        for timer_attr in ("_reminder_after", "_pomodoro_after"):
+            timer_id = getattr(self, timer_attr, None)
+            if timer_id is not None:
+                try:
+                    self.after_cancel(timer_id)
+                except tk.TclError:
+                    pass
+                setattr(self, timer_attr, None)
         self._save_data()
-        self.destroy()
+        try:
+            self.destroy()
+        except tk.TclError:
+            pass
 
     def _build_layout(self):
         self.columnconfigure(1, weight=1)
@@ -104,7 +137,7 @@ class SmartTodoApp(tk.Tk):
         sidebar.grid(row=0, column=0, sticky="ns")
 
         self.content = tk.Frame(self, bg=BG)
-        self.content.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
+        self.content.grid(row=0, column=1, sticky="nsew", padx=22, pady=20)
         self.content.columnconfigure(0, weight=1)
         self.content.rowconfigure(0, weight=1)
 
@@ -112,6 +145,76 @@ class SmartTodoApp(tk.Tk):
         self._refresh_page(page_name)
         self.pages[page_name].tkraise()
         set_active_sidebar_item(self, page_name)
+
+    def _focus_search(self):
+        self.show_page("tasks")
+        if hasattr(self, "search_entry"):
+            self.search_entry.focus_set()
+
+    def quick_add_task(self):
+        title = self.quick_title_var.get().strip()
+        if not title:
+            messagebox.showerror("Input tidak valid", "Judul tugas tidak boleh kosong.")
+            return
+        target_date = getattr(self, "_calendar_selected_date", datetime.now().date())
+        try:
+            validated = validate_task_form(
+                title,
+                "",
+                self.quick_subject_var.get(),
+                target_date,
+                self.quick_time_var.get(),
+                self.quick_priority_var.get(),
+            )
+            self.manager.add_task(**validated)
+        except ValidationError as error:
+            messagebox.showerror("Input tidak valid", str(error))
+            return
+        self.quick_title_var.set("")
+        show_toast(self, f"Tugas '{title}' ditambahkan!", "success")
+
+    def toggle_theme(self):
+        self._dark_mode = not self._dark_mode
+        setup_styles(self, dark=self._dark_mode)
+        app_bg = DARK_BG if self._dark_mode else BG
+        card_bg = DARK_CARD if self._dark_mode else WHITE
+        fg_main = DARK_TEXT if self._dark_mode else NAVY
+        fg_muted = DARK_MUTED if self._dark_mode else MUTED
+
+        self.configure(bg=app_bg)
+        self.content.configure(bg=app_bg)
+        self.theme_toggle_btn.config(
+            text="☀  Mode Terang" if self._dark_mode else "☾  Mode Gelap"
+        )
+
+        def recolor(widget):
+            for child in widget.winfo_children():
+                if isinstance(child, tk.Frame):
+                    cur_bg = child.cget("bg")
+                    if cur_bg in (BG, DARK_BG):
+                        child.configure(bg=app_bg)
+                    elif cur_bg in (WHITE, DARK_CARD):
+                        child.configure(bg=card_bg)
+                elif isinstance(child, tk.Label):
+                    cur_bg = child.cget("bg")
+                    if cur_bg in (BG, DARK_BG):
+                        child.configure(bg=app_bg)
+                    elif cur_bg in (WHITE, DARK_CARD):
+                        child.configure(bg=card_bg)
+                    cur_fg = child.cget("fg")
+                    if cur_fg in (NAVY, TEXT, DARK_TEXT):
+                        child.configure(fg=fg_main)
+                    elif cur_fg in (MUTED, DARK_MUTED):
+                        child.configure(fg=fg_muted)
+                recolor(child)
+
+        recolor(self.content)
+        self._render_pomodoro()
+        show_toast(
+            self,
+            "Mode Gelap diaktifkan" if self._dark_mode else "Mode Terang diaktifkan",
+            "info",
+        )
 
     def open_form(self, task=None):
         if self._form_window is None or not self._form_window.winfo_exists():
@@ -167,7 +270,7 @@ class SmartTodoApp(tk.Tk):
         except KeyError as error:
             messagebox.showerror("Gagal", str(error))
             return
-        messagebox.showinfo("Berhasil", success_message)
+        show_toast(self, success_message, "success")
         self.cancel_form()
 
     def cancel_form(self):
@@ -177,6 +280,9 @@ class SmartTodoApp(tk.Tk):
         if self._date_picker_window is not None:
             self._date_picker_window.destroy()
             self._date_picker_window = None
+        if self._time_picker_window is not None:
+            self._time_picker_window.destroy()
+            self._time_picker_window = None
         if form_window is None:
             return
         try:
@@ -216,16 +322,13 @@ class SmartTodoApp(tk.Tk):
             self.view_task(task)
 
     def view_task(self, task):
-        messagebox.showinfo(
-            "Detail Tugas",
-            f"ID: {task.task_id}\nJudul: {task.title}\n"
-            f"Deskripsi: {task.description or '-'}\n"
-            f"Kategori: {task.subject}\n"
-            f"Tenggat waktu: {task.deadline_text()} ({task.time_left_text()})\n"
-            f"Prioritas: {PRIORITY_LABELS[task.priority]}\n"
-            f"Status: {STATUS_LABELS[task.status]}\n"
-            f"Dibuat: {task.created.strftime('%Y-%m-%d %H:%M')}",
-        )
+        if self._detail_window is not None:
+            try:
+                if self._detail_window.winfo_exists():
+                    self._detail_window.destroy()
+            except tk.TclError:
+                pass
+        self._detail_window = build_task_detail_window(self, self, task)
 
     def complete_selected_task(self):
         task = self._selected_task()
@@ -236,13 +339,24 @@ class SmartTodoApp(tk.Tk):
             return
         self._complete_task(task, f"Tugas '{task.title}' ditandai selesai.")
 
+    def reopen_selected_task(self):
+        task = self._selected_task()
+        if task is None:
+            return
+        if not task.is_completed():
+            messagebox.showinfo("Info", "Tugas ini masih berstatus belum selesai.")
+            return
+        self.manager.reopen_task(task.task_id)
+        show_toast(self, f"Tugas '{task.title}' dibuka kembali.", "info")
+
     def _complete_task(self, task, success_message):
         try:
             self.manager.complete_task(task.task_id)
         except KeyError as error:
             messagebox.showerror("Gagal", f"Tidak bisa menyelesaikan tugas: {error}")
             return
-        messagebox.showinfo("Berhasil", success_message)
+        launch_confetti(self)
+        show_toast(self, success_message, "success")
 
     def delete_selected_task(self):
         task = self._selected_task()
@@ -254,6 +368,52 @@ class SmartTodoApp(tk.Tk):
             messagebox.showerror("Gagal", f"Tidak bisa menghapus tugas: {error}")
             return
         messagebox.showinfo("Berhasil", "Tugas berhasil dihapus.")
+
+    def clear_completed_tasks(self):
+        completed_count = self.manager.statistics()["completed"]
+        if completed_count == 0:
+            messagebox.showinfo("Info", "Tidak ada tugas selesai untuk dibersihkan.")
+            return
+        if not messagebox.askyesno(
+            "Konfirmasi",
+            f"Hapus {completed_count} tugas yang sudah selesai?",
+        ):
+            return
+        removed = self.manager.clear_completed()
+        messagebox.showinfo("Berhasil", f"{removed} tugas selesai berhasil dibersihkan.")
+
+    def export_tasks_csv(self):
+        tasks = self.manager.sorted_by_deadline()
+        if not tasks:
+            messagebox.showinfo("Info", "Belum ada tugas untuk diekspor.")
+            return
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".csv",
+            filetypes=[("CSV files", "*.csv"), ("All files", "*.*")],
+            initialfile="smart_todo_tasks.csv",
+            title="Ekspor daftar tugas ke CSV",
+        )
+        if not file_path:
+            return
+        try:
+            with open(file_path, "w", newline="", encoding="utf-8-sig") as csv_file:
+                writer = csv.writer(csv_file)
+                writer.writerow(["ID", "Judul", "Deskripsi", "Kategori", "Tenggat", "Prioritas", "Status"])
+                for task in tasks:
+                    writer.writerow([
+                        task.task_id, task.title, task.description, task.subject,
+                        task.deadline_text(), PRIORITY_LABELS[task.priority],
+                        STATUS_LABELS[task.status],
+                    ])
+            messagebox.showinfo("Berhasil", f"Daftar tugas diekspor ke:\n{file_path}")
+        except OSError as error:
+            messagebox.showerror("Gagal mengekspor", f"File tidak bisa disimpan: {error}")
+
+    def reset_filters(self):
+        self.search_filter_var.set("")
+        self.subject_filter_var.set("Semua")
+        self.status_filter_var.set("Semua")
+        self.priority_filter_var.set("Semua")
 
     def refresh_all(self):
         for page_name in ("dashboard", "tasks", "focus", "reminder"):
@@ -267,12 +427,25 @@ class SmartTodoApp(tk.Tk):
             "reminder": self._refresh_reminders,
         }
         refreshers[page_name]()
+        self._update_badges()
+
+    def _update_badges(self):
+        stats = self.manager.statistics()
+        alert_count = len(self.reminder.get_overdue()) + len(self.reminder.get_due_soon())
+        update_sidebar_badges(self, stats["pending"], alert_count)
 
     def _refresh_dashboard(self):
         task_statistics = self.manager.statistics()
         task_statistics["due_soon"] = len(self.manager.due_soon(hours=24))
         for statistic_name, statistic_label in self._stat_labels.items():
             statistic_label.config(text=str(task_statistics[statistic_name]))
+
+        render_progress_ring(
+            self,
+            task_statistics["completed"],
+            task_statistics["total"],
+            task_statistics["overdue"],
+        )
 
         self.upcoming_tree.delete(*self.upcoming_tree.get_children())
         for task in self.manager.upcoming(limit=5):
@@ -329,6 +502,12 @@ class SmartTodoApp(tk.Tk):
             text="" if tasks_on_selected_date else "Tidak ada tugas pada tanggal ini.")
 
     def _refresh_tasks(self):
+        if hasattr(self, "subject_filter_combo"):
+            subject_options = ["Semua", *self.manager.subjects()]
+            self.subject_filter_combo.configure(values=subject_options)
+            if self.subject_filter_var.get() not in subject_options:
+                self.subject_filter_var.set("Semua")
+
         selected_rows = self.task_tree.selection()
         selected_task_id = int(selected_rows[0]) if selected_rows else None
         self.task_tree.delete(*self.task_tree.get_children())
@@ -344,8 +523,16 @@ class SmartTodoApp(tk.Tk):
                 for priority_name, localized_priority in PRIORITY_LABELS.items()
             },
         }[self.priority_filter_var.get()]
+        subject_filter = (
+            "All" if self.subject_filter_var.get() == "Semua"
+            else self.subject_filter_var.get()
+        )
         tasks = self.manager.search(
-            self.search_filter_var.get(), status_filter, priority_filter)
+            self.search_filter_var.get(),
+            status_filter,
+            priority_filter,
+            subject_filter,
+        )
         for task in tasks:
             alert = task.alert_label(hours=self.reminder.soon_hours)
             alert_text = "Terlambat" if alert == "Overdue" else alert
@@ -371,6 +558,9 @@ class SmartTodoApp(tk.Tk):
 
     def _refresh_focus(self):
         focus_task = self._focus_current_task = self.manager.recommend_next()
+        pending_sorted = self.manager.sorted_by_deadline(
+            [t for t in self.manager.tasks if not t.is_completed()]
+        )
         if focus_task is None:
             self.focus_done_icon.pack(anchor="w", pady=(0, 4))
             self.focus_title_label.config(text="Semua tugas sudah selesai")
@@ -379,6 +569,7 @@ class SmartTodoApp(tk.Tk):
             self.focus_priority_label.config(text="")
             self.focus_time_left_label.config(text="")
             self.focus_button.state(["disabled"])
+            self.focus_queue_label.config(text="Tidak ada antrean tugas.")
             return
 
         self.focus_button.state(["!disabled"])
@@ -393,6 +584,16 @@ class SmartTodoApp(tk.Tk):
             fg=PRIORITY_COLORS[focus_task.priority])
         self.focus_time_left_label.config(text=focus_task.time_left_text())
 
+        next_tasks = [t for t in pending_sorted if t.task_id != focus_task.task_id][:3]
+        if next_tasks:
+            queue_lines = [
+                f"• {t.title} ({t.subject}, {t.deadline_text()})"
+                for t in next_tasks
+            ]
+            self.focus_queue_label.config(text="\n".join(queue_lines))
+        else:
+            self.focus_queue_label.config(text="Ini tugas terakhir yang tersisa!")
+
     def complete_focus_task(self):
         if self._focus_current_task is None:
             messagebox.showinfo("Info", "Tidak ada tugas yang direkomendasikan.")
@@ -402,6 +603,102 @@ class SmartTodoApp(tk.Tk):
             messagebox.showinfo("Info", "Tidak ada tugas yang direkomendasikan.")
             return
         self._complete_task(task, f"Mantap! '{task.title}' selesai.")
+
+    def set_pomodoro_duration(self, minutes, mode_name):
+        self._pomodoro_running = False
+        if self._pomodoro_after is not None:
+            try:
+                self.after_cancel(self._pomodoro_after)
+            except tk.TclError:
+                pass
+            self._pomodoro_after = None
+        self._pomodoro_total_seconds = minutes * 60
+        self._pomodoro_remaining_seconds = minutes * 60
+        self.pomodoro_mode_label.config(text=mode_name)
+        self.pomodoro_toggle_button.config(text="Mulai")
+        self._render_pomodoro()
+
+    def toggle_pomodoro(self):
+        if self._pomodoro_running:
+            self._pomodoro_running = False
+            if self._pomodoro_after is not None:
+                try:
+                    self.after_cancel(self._pomodoro_after)
+                except tk.TclError:
+                    pass
+                self._pomodoro_after = None
+            self.pomodoro_toggle_button.config(text="Lanjutkan")
+            self._render_pomodoro()
+        else:
+            if self._pomodoro_remaining_seconds <= 0:
+                self._pomodoro_remaining_seconds = self._pomodoro_total_seconds
+            self._pomodoro_running = True
+            self.pomodoro_toggle_button.config(text="Jeda")
+            self._render_pomodoro()
+            self._pomodoro_after = self.after(1000, self._pomodoro_tick)
+
+    def reset_pomodoro(self):
+        self._pomodoro_running = False
+        if self._pomodoro_after is not None:
+            try:
+                self.after_cancel(self._pomodoro_after)
+            except tk.TclError:
+                pass
+            self._pomodoro_after = None
+        self._pomodoro_remaining_seconds = self._pomodoro_total_seconds
+        self.pomodoro_toggle_button.config(text="Mulai")
+        self._render_pomodoro()
+
+    def _pomodoro_tick(self):
+        if self._closing or not self._pomodoro_running:
+            return
+        self._pomodoro_remaining_seconds = max(0, self._pomodoro_remaining_seconds - 1)
+        self._render_pomodoro()
+        if self._pomodoro_remaining_seconds == 0:
+            self._pomodoro_running = False
+            self._pomodoro_after = None
+            self.pomodoro_toggle_button.config(text="Mulai")
+            messagebox.showinfo(
+                "Timer Selesai",
+                "Sesi fokus selesai! Ambil jeda sejenak atau tandai tugas selesai.",
+            )
+            return
+        self._pomodoro_after = self.after(1000, self._pomodoro_tick)
+
+    def _render_pomodoro(self):
+        mins, secs = divmod(self._pomodoro_remaining_seconds, 60)
+        time_text = f"{mins:02d}:{secs:02d}"
+        self.pomodoro_time_label.config(text=time_text)
+        canvas = getattr(self, "pomodoro_ring_canvas", None)
+        if canvas is None:
+            return
+        surface = DARK_CARD if self._dark_mode else WHITE
+        text_fg = DARK_TEXT if self._dark_mode else NAVY
+        track_fg = "#22304A" if self._dark_mode else BORDER
+        canvas.configure(bg=surface)
+        canvas.delete("all")
+        canvas.create_oval(14, 14, 172, 172, outline=track_fg, width=10)
+        total = max(1, self._pomodoro_total_seconds)
+        remaining_ratio = self._pomodoro_remaining_seconds / total
+        if remaining_ratio > 0:
+            ring_color = GREEN if self._pomodoro_remaining_seconds == 0 else BLUE
+            extent = -min(359.9, remaining_ratio * 360.0)
+            canvas.create_arc(
+                14, 14, 172, 172, start=90, extent=extent,
+                style="arc", outline=ring_color, width=10,
+            )
+        status_txt = (
+            "SELESAI" if self._pomodoro_remaining_seconds == 0
+            else "BERJALAN" if self._pomodoro_running
+            else "SIAP"
+        )
+        canvas.create_text(
+            93, 82, text=time_text, font=(FONT, 28, "bold"), fill=text_fg,
+        )
+        canvas.create_text(
+            93, 118, text=status_txt, font=(FONT, 8, "bold"),
+            fill=GREEN if self._pomodoro_running else MUTED,
+        )
 
     def _refresh_reminders(self):
         tasks_due_soon = self.reminder.get_due_soon()
@@ -420,10 +717,32 @@ class SmartTodoApp(tk.Tk):
             task_tree.delete(*task_tree.get_children())
             for task in task_list:
                 task_tree.insert(
-                    "", "end",
+                    "", "end", iid=str(task.task_id),
                     values=(task.title, task.subject, task.deadline_text(), task.time_left_text()),
                     tags=(row_tag,),
                 )
+
+    def view_reminder_task(self, tree):
+        selected = tree.selection()
+        if not selected:
+            return
+        task = self.manager.find_by_id(int(selected[0]))
+        if task is not None:
+            self.view_task(task)
+
+    def complete_reminder_task(self):
+        selected_id = None
+        for tree in (self.over_tree, self.soon_tree):
+            sel = tree.selection()
+            if sel:
+                selected_id = int(sel[0])
+                break
+        if selected_id is None:
+            messagebox.showerror("Gagal", "Pilih salah satu tugas dulu di tabel pengingat.")
+            return
+        task = self.manager.find_by_id(selected_id)
+        if task is not None:
+            self._complete_task(task, f"Tugas '{task.title}' ditandai selesai.")
 
     def check_now(self):
         self._refresh_reminders()

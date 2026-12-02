@@ -240,6 +240,50 @@ class TestSmartTodoGUI(unittest.TestCase):
         self.assertIsNone(self.app._reminder_after)
         self.assertTrue(self.app._closing)
 
+    def test_quick_add_subject_filter_and_pomodoro(self):
+        initial_count = len(self.app.manager.tasks)
+        self.app.quick_title_var.set("Beli kopi")
+        self.app.quick_subject_var.set("Pribadi")
+        self.app.quick_priority_var.set("Tinggi")
+        self.app.quick_add_task()
+        self.assertEqual(len(self.app.manager.tasks), initial_count + 1)
+        self.assertEqual(self.app.quick_title_var.get(), "")
+
+        self.app.subject_filter_var.set("Pribadi")
+        self.app.update()
+        self.assertTrue(all(
+            self.app.task_tree.set(item, "subject") == "Pribadi"
+            for item in self.app.task_tree.get_children()
+        ))
+        self.app.reset_filters()
+        self.assertEqual(self.app.subject_filter_var.get(), "Semua")
+
+        self.app.set_pomodoro_duration(15, "Sesi Cepat (15 menit)")
+        self.assertEqual(self.app.pomodoro_time_label.cget("text"), "15:00")
+        self.app.toggle_pomodoro()
+        self.assertTrue(self.app._pomodoro_running)
+        self.app.reset_pomodoro()
+        self.assertFalse(self.app._pomodoro_running)
+        self.assertEqual(self.app.pomodoro_time_label.cget("text"), "15:00")
+
+        self.app.toggle_theme()
+        self.assertTrue(self.app._dark_mode)
+        self.app.toggle_theme()
+        self.assertFalse(self.app._dark_mode)
+
+    def test_quick_add_custom_time_and_time_picker(self):
+        self.app.quick_title_var.set("Meeting pagi")
+        self.app.quick_time_var.set("09:30")
+        self.app.quick_add_task()
+        self.assertEqual(self.app.manager.tasks[-1].deadline.strftime("%H:%M"), "09:30")
+
+        self.app.open_form()
+        self.app.time_picker_button.invoke()
+        self.assertIsNotNone(self.app._time_picker_window)
+        self.assertTrue(self.app._time_picker_window.winfo_exists())
+        self.app.cancel_form()
+        self.assertIsNone(self.app._time_picker_window)
+
 
 if __name__ == "__main__":
     unittest.main()

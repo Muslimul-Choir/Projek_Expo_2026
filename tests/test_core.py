@@ -126,6 +126,22 @@ class TestTaskCRUD(unittest.TestCase):
             len(self.task_manager.search(status="Completed")), 1)
         self.assertEqual(
             len(self.task_manager.search(priority="High")), 1)
+        self.assertEqual(
+            len(self.task_manager.search(subject="Course")), 2)
+
+    def test_reopen_subjects_and_clear_completed(self):
+        first = create_task(self.task_manager, "First")
+        second = self.task_manager.add_task(
+            "Second", "", "Pribadi", FIXED_NOW, "Low")
+        self.task_manager.complete_task(first.task_id)
+        self.task_manager.reopen_task(first.task_id)
+        self.assertFalse(first.is_completed())
+
+        self.task_manager.complete_task(second.task_id)
+        self.assertEqual(self.task_manager.subjects(), ["Course", "Pribadi"])
+        removed = self.task_manager.clear_completed()
+        self.assertEqual(removed, 1)
+        self.assertEqual(len(self.task_manager.tasks), 1)
 
 
 class TestTaskLookup(unittest.TestCase):

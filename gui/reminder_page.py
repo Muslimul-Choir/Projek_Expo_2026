@@ -27,8 +27,23 @@ def build_reminder_page(parent, app):
     app.soon_title_label, app.soon_tree = _section(body, 0, columns)
     app.overdue_title_label, app.over_tree = _section(body, 1, columns)
 
-    ttk.Button(page, text="Periksa sekarang", style="Primary.TButton",
-               command=app.check_now).grid(row=3, column=0, sticky="w", pady=(10, 0))
+    for tree in (app.soon_tree, app.over_tree):
+        tree.bind("<Double-1>", lambda _e, t=tree: app.view_reminder_task(t))
+
+    footer = tk.Frame(page, bg=BG)
+    footer.grid(row=3, column=0, sticky="ew", pady=(10, 0))
+    ttk.Button(
+        footer, text="Periksa sekarang", style="Primary.TButton",
+        command=app.check_now,
+    ).pack(side="left", padx=(0, 8))
+    ttk.Button(
+        footer, text="Tandai selesai", style="Success.TButton",
+        command=app.complete_reminder_task,
+    ).pack(side="left")
+    tk.Label(
+        footer, text="Klik dua kali baris untuk melihat detail tugas.",
+        font=(FONT, 9), bg=BG, fg=MUTED,
+    ).pack(side="right", pady=6)
     return page
 
 
@@ -44,7 +59,7 @@ def _section(parent, section_row, columns):
     card.rowconfigure(1, weight=1)
     title_label = tk.Label(
         card, text="", font=(FONT, 12, "bold"), bg=WHITE, fg=NAVY)
-    title_label.grid(row=0, column=0, sticky="w", padx=12, pady=(10, 4))
+    title_label.grid(row=0, column=0, sticky="w", padx=14, pady=(10, 4))
     table_frame, task_tree = make_tree(
         card, columns, [240, 160, 140, 140], height=4)
     table_frame.grid(
