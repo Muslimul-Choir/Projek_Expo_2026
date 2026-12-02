@@ -138,7 +138,8 @@ class TestTaskCRUD(unittest.TestCase):
         self.assertFalse(first.is_completed())
 
         self.task_manager.complete_task(second.task_id)
-        self.assertEqual(self.task_manager.subjects(), ["Course", "Pribadi"])
+        self.assertIn("Course", self.task_manager.subjects())
+        self.assertIn("Pribadi", self.task_manager.subjects())
         removed = self.task_manager.clear_completed()
         self.assertEqual(removed, 1)
         self.assertEqual(len(self.task_manager.tasks), 1)
@@ -266,6 +267,7 @@ class TestTaskJSON(unittest.TestCase):
             [(task.title, task.status) for task in loaded_task_manager.tasks],
             [("First task", "Pending"), ("Second task", "Completed")],
         )
+        self.assertIn("Course", loaded_task_manager.subjects())
         self.assertEqual(
             create_task(loaded_task_manager, "Third task").task_id, 3)
 
@@ -278,6 +280,42 @@ class TestTaskJSON(unittest.TestCase):
         task_manager.save_json(json_path)
 
         self.assertTrue(os.path.isfile(json_path))
+
+
+class TestTaskSubjects(unittest.TestCase):
+    def test_add_rename_and_delete_subjects(self):
+        manager = TaskManager()
+        manager.add_subject("  Projek  ")
+        task = manager.add_task(
+            "Rencana", "", "Projek", FIXED_NOW, "Medium")
+
+        manager.rename_subject("Projek", "Portofolio")
+        self.assertEqual(task.subject, "Portofolio")
+        self.assertIn("Portofolio", manager.subjects())
+
+        with self.assertRaises(ValueError):
+            manager.delete_subject("Portofolio")
+        manager.delete_task(task.task_id)
+        manager.delete_subject("Portofolio")
+        self.assertNotIn("Portofolio", manager.subjects())
+
+    def test_subject_names_are_validated_and_unique(self):
+        manager = TaskManager()
+        manager.add_subject("Custom")
+        with self.assertRaises(ValueError):
+            manager.add_subject(" custom ")
+        with self.assertRaises(ValueError):
+            manager.add_subject(" ")
+
+    def test_subjects_are_saved_and_loaded(self):
+        manager = TaskManager()
+        manager.add_subject("Custom")
+        json_path = os.path.join(tempfile.mkdtemp(), "tasks.json")
+        manager.save_json(json_path)
+
+        loaded_manager = TaskManager()
+        loaded_manager.load_json(json_path)
+        self.assertIn("Custom", loaded_manager.subjects())
 
 
 if __name__ == "__main__":

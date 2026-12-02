@@ -9,9 +9,9 @@ from gui.constants import MONTHS, WEEKDAYS
 from gui.theme import (
     BG, WHITE, TEXT, MUTED, FONT, NAVY, BLUE, BLUE_HOVER, HOVER_LIGHT,
     BORDER, GREEN, RED, ORANGE, BLUE_LIGHT, GREEN_LIGHT, RED_LIGHT,
-    ORANGE_LIGHT, SLATE_LIGHT, DEFAULT_CATEGORIES,
+    ORANGE_LIGHT, SLATE_LIGHT,
     PRIORITY_COLORS, PRIORITY_LABELS, STATUS_LABELS,
-    make_card, make_badge, page_header, make_tree,
+    apply_widget_theme, make_card, make_badge, page_header, make_tree,
 )
 from models.task import PRIORITIES
 
@@ -121,6 +121,7 @@ def _open_date_picker(parent, app):
         parent.winfo_height() - popup.winfo_height()
     ) // 2
     popup.geometry(f"+{max(popup_x, 0)}+{max(popup_y, 0)}")
+    apply_widget_theme(popup, dark=app._dark_mode)
 
 
 def _open_time_picker(parent, app):
@@ -234,6 +235,7 @@ def _open_time_picker(parent, app):
     px = parent.winfo_rootx() + (parent.winfo_width() - popup.winfo_width()) // 2
     py = parent.winfo_rooty() + (parent.winfo_height() - popup.winfo_height()) // 2
     popup.geometry(f"+{max(px, 0)}+{max(py, 0)}")
+    apply_widget_theme(popup, dark=app._dark_mode)
 
 
 def build_task_page(parent, app):
@@ -244,24 +246,27 @@ def build_task_page(parent, app):
     top_bar = tk.Frame(page, bg=BG)
     top_bar.grid(row=0, column=0, sticky="ew", pady=(0, 14))
     top_bar.columnconfigure(0, weight=1)
-    page_header(top_bar, "Daftar tugas", "Atur pekerjaan, kegiatan, dan hal penting lainnya").grid(
+    page_header(top_bar, "Daftar tugas", "Cari, filter, dan kelola tugasmu.").grid(
         row=0, column=0, sticky="w")
     top_actions = tk.Frame(top_bar, bg=BG)
     top_actions.grid(row=0, column=1, sticky="e")
     make_rounded_button(
-        top_actions, "Ekspor CSV", app.export_tasks_csv,
+        top_actions, "⇩  Ekspor CSV", app.export_tasks_csv,
         bg=SLATE_LIGHT, fg=NAVY, hover_bg=HOVER_LIGHT, parent_bg=BG,
-        width=108, height=34, radius=10, font=(FONT, 9, "bold"),
+        width=120, height=36, radius=10, font=(FONT, 9, "bold"),
+        hover_enabled=False,
     ).pack(side="left", padx=(0, 8))
     make_rounded_button(
-        top_actions, "Bersihkan Selesai", app.clear_completed_tasks,
+        top_actions, "✓  Bersihkan", app.clear_completed_tasks,
         bg=SLATE_LIGHT, fg=NAVY, hover_bg=HOVER_LIGHT, parent_bg=BG,
-        width=136, height=34, radius=10, font=(FONT, 9, "bold"),
+        width=124, height=36, radius=10, font=(FONT, 9, "bold"),
+        hover_enabled=False,
     ).pack(side="left", padx=(0, 8))
     make_rounded_button(
-        top_actions, "+ Tugas Baru", app.add_task,
+        top_actions, "+  Tugas baru", app.add_task,
         bg=BLUE, fg=WHITE, hover_bg=BLUE_HOVER, parent_bg=BG,
-        width=124, height=34, radius=10, font=(FONT, 9, "bold"),
+        width=122, height=36, radius=10, font=(FONT, 9, "bold"),
+        hover_enabled=False,
     ).pack(side="left")
 
     bar = make_card(page)
@@ -275,10 +280,10 @@ def build_task_page(parent, app):
     app.priority_filter_var = tk.StringVar(value="Semua")
     app.subject_filter_var = tk.StringVar(value="Semua")
 
-    app.search_entry = ttk.Entry(inner, textvariable=app.search_filter_var, width=26)
+    app.search_entry = ttk.Entry(inner, textvariable=app.search_filter_var, width=22)
     app.subject_filter_combo = ttk.Combobox(
         inner, textvariable=app.subject_filter_var,
-        values=["Semua"], state="readonly", width=13,
+        values=["Semua"], state="readonly", width=12,
     )
     fields = (
         ("CARI TUGAS", app.search_entry),
@@ -286,7 +291,7 @@ def build_task_page(parent, app):
         ("STATUS", ttk.Combobox(
             inner, textvariable=app.status_filter_var,
             values=["Semua", "Belum selesai", "Selesai"],
-            state="readonly", width=14,
+            state="readonly", width=13,
         )),
         ("PRIORITAS", ttk.Combobox(
             inner, textvariable=app.priority_filter_var,
@@ -294,7 +299,7 @@ def build_task_page(parent, app):
                 "Semua",
                 *(PRIORITY_LABELS[priority] for priority in PRIORITIES),
             ],
-            state="readonly", width=12,
+            state="readonly", width=11,
         )),
     )
     for column, (field_label, widget) in enumerate(fields):
@@ -304,10 +309,13 @@ def build_task_page(parent, app):
         widget.grid(row=1, column=column, sticky="ew" if column == 0 else "w",
                     padx=(0, 10))
 
-    ttk.Button(
-        inner, text="Reset", style="SmallGhost.TButton",
-        command=app.reset_filters,
-    ).grid(row=1, column=4, sticky="s", pady=2)
+    app.reset_filters_button = make_rounded_button(
+        inner, "↺  Reset", app.reset_filters,
+        bg=SLATE_LIGHT, fg=NAVY, hover_bg=HOVER_LIGHT, parent_bg=WHITE,
+        width=92, height=34, radius=9, font=(FONT, 8, "bold"),
+        hover_enabled=False,
+    )
+    app.reset_filters_button.grid(row=1, column=4, sticky="s", pady=2)
 
     for variable in (
         app.search_filter_var,
@@ -321,11 +329,13 @@ def build_task_page(parent, app):
     card.grid(row=2, column=0, sticky="nsew", pady=(10, 0))
     card.columnconfigure(0, weight=1)
     card.rowconfigure(1, weight=1)
-    tk.Label(card, text="Semua tugas", bg=WHITE, fg=NAVY,
-             font=(FONT, 12, "bold")).grid(
+    tk.Label(card, text="Daftar tugas tersimpan", bg=WHITE, fg=NAVY,
+             font=(FONT, 13, "bold")).grid(
                  row=0, column=0, sticky="w", padx=14, pady=(12, 0))
     app.task_count_label = tk.Label(
-        card, text="", bg=WHITE, fg=MUTED, font=(FONT, 9, "bold"))
+        card, text="", bg=BLUE_LIGHT, fg=BLUE, font=(FONT, 8, "bold"),
+        padx=9, pady=4,
+    )
     app.task_count_label.grid(
         row=0, column=1, sticky="e", padx=14, pady=(12, 0))
     columns = [
@@ -334,7 +344,7 @@ def build_task_page(parent, app):
         ("alert", "Penanda"),
     ]
     table_frame, app.task_tree = make_tree(
-        card, columns, [220, 115, 130, 85, 115, 95], height=10)
+        card, columns, [180, 95, 118, 75, 95, 80], height=10)
     table_frame.grid(
         row=1, column=0, columnspan=2, sticky="nsew", padx=10, pady=10)
     app.task_tree.configure(style="TaskList.Treeview")
@@ -345,19 +355,21 @@ def build_task_page(parent, app):
 
     buttons = tk.Frame(page, bg=BG)
     buttons.grid(row=3, column=0, sticky="ew", pady=(10, 0))
-    tk.Label(buttons, text="Klik dua kali untuk detail • Del untuk hapus",
-             bg=BG, fg=MUTED, font=(FONT, 9)).pack(side="right", pady=6)
     actions = (
-        ("+ Tambah", "Primary", app.add_task),
-        ("Ubah", "Navy", app.edit_selected_task),
-        ("Lihat", "Ghost", app.view_selected_task),
-        ("Selesai", "Success", app.complete_selected_task),
-        ("Buka lagi", "Ghost", app.reopen_selected_task),
-        ("Hapus", "Danger", app.delete_selected_task),
+        ("+  Tambah", BLUE, BLUE_HOVER, WHITE, 94, app.add_task),
+        ("✎  Ubah", NAVY, "#1E3A5F", WHITE, 86, app.edit_selected_task),
+        ("◉  Lihat", SLATE_LIGHT, HOVER_LIGHT, NAVY, 86, app.view_selected_task),
+        ("✓  Selesai", GREEN, "#059669", WHITE, 100, app.complete_selected_task),
+        ("↶  Buka lagi", SLATE_LIGHT, HOVER_LIGHT, NAVY, 106, app.reopen_selected_task),
+        ("🗑  Hapus", RED, "#BE123C", WHITE, 92, app.delete_selected_task),
     )
-    for text, style, command in actions:
-        ttk.Button(buttons, text=text, style=f"{style}.TButton", command=command).pack(
-            side="left", padx=(0, 8))
+    for text, color, hover, foreground, width, command in actions:
+        make_rounded_button(
+            buttons, text, command, bg=color, fg=foreground, hover_bg=hover,
+            parent_bg=BG, width=width, height=36, radius=10,
+            font=(FONT, 8, "bold"),
+            hover_enabled=False,
+        ).pack(side="left", padx=(0, 7))
     return page
 
 
@@ -401,10 +413,11 @@ def build_task_form_window(parent, app):
     )
     add_row(1, "Deskripsi", app.description_text)
 
-    subject_combo = ttk.Combobox(
-        card, textvariable=app.subject_var, values=list(DEFAULT_CATEGORIES),
+    app.subject_form_combo = ttk.Combobox(
+        card, textvariable=app.subject_var, values=app.manager.subjects(),
+        state="readonly",
     )
-    add_row(2, "Kategori", subject_combo)
+    add_row(2, "Kategori", app.subject_form_combo)
 
     date_container = tk.Frame(card, bg=WHITE)
     date_container.columnconfigure(0, weight=1)
@@ -465,9 +478,9 @@ def build_task_form_window(parent, app):
 
     buttons = tk.Frame(card, bg=WHITE)
     buttons.grid(row=6, column=1, sticky="w", pady=16)
-    ttk.Button(buttons, text="Simpan", style="Primary.TButton", command=app.save_task).pack(
+    ttk.Button(buttons, text="✓  Simpan", style="Primary.TButton", command=app.save_task).pack(
         side="left", padx=(0, 8))
-    ttk.Button(buttons, text="Batal", style="Ghost.TButton", command=app.cancel_form).pack(
+    ttk.Button(buttons, text="×  Batal", style="Ghost.TButton", command=app.cancel_form).pack(
         side="left")
     window.bind("<Escape>", lambda _event: app.cancel_form())
     return window
@@ -544,15 +557,15 @@ def build_task_detail_window(parent, app, task):
 
     ttk.Button(
         actions,
-        text="Buka kembali" if task.is_completed() else "Tandai selesai",
+        text="↶  Buka kembali" if task.is_completed() else "✓  Tandai selesai",
         style="Ghost.TButton" if task.is_completed() else "Success.TButton",
         command=toggle_status,
     ).pack(side="left", padx=(0, 8))
     ttk.Button(
-        actions, text="Ubah", style="Navy.TButton", command=edit_this,
+        actions, text="✎  Ubah", style="Navy.TButton", command=edit_this,
     ).pack(side="left", padx=(0, 8))
     ttk.Button(
-        actions, text="Tutup", style="Ghost.TButton", command=window.destroy,
+        actions, text="×  Tutup", style="Ghost.TButton", command=window.destroy,
     ).pack(side="right")
 
     window.bind("<Escape>", lambda _event: window.destroy())

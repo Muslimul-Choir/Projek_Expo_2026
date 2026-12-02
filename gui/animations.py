@@ -2,6 +2,8 @@
 import random
 import tkinter as tk
 
+from gui.theme import theme_color, theme_foreground
+
 
 def hex_to_rgb(hex_color):
     value = hex_color.lstrip("#")
@@ -51,7 +53,8 @@ def draw_rounded_rect(canvas, x1, y1, x2, y2, radius=14, **kwargs):
 
 def make_rounded_button(
     parent, text, command, bg, fg="#FFFFFF", hover_bg=None,
-    parent_bg="#FFFFFF", width=136, height=36, radius=11, font=("Segoe UI", 10, "bold"),
+    parent_bg="#FFFFFF", width=136, height=36, radius=11,
+    font=("Segoe UI", 10, "bold"), hover_enabled=True,
 ):
     """Tombol pill glossy modern dengan kilau atas dan animasi hover halus."""
     hover_bg = hover_bg or lerp_color(bg, "#000000", 0.16)
@@ -64,7 +67,7 @@ def make_rounded_button(
         parent, width=width, height=height, bg=parent_bg,
         highlightthickness=0, cursor="hand2",
     )
-    draw_rounded_rect(
+    shadow_id = draw_rounded_rect(
         canvas, 2, 3, width - 1, height, radius=radius, fill=shadow_color, outline="",
     )
     rect_id = draw_rounded_rect(
@@ -78,6 +81,12 @@ def make_rounded_button(
         width // 2, (height - 1) // 2, text=text, fill=fg, font=font,
     )
     state = {"step": 0, "after_id": None, "hover": False}
+    palette = {
+        "bg": bg,
+        "hover": hover_bg,
+        "gloss": gloss_color,
+        "gloss_hover": gloss_hover,
+    }
 
     def animate_step():
         state["after_id"] = None
@@ -86,8 +95,8 @@ def make_rounded_button(
             return
         state["step"] += 1 if state["step"] < target else -1
         t = state["step"] / 6.0
-        color = lerp_color(bg, hover_bg, t)
-        g_color = lerp_color(gloss_color, gloss_hover, t)
+        color = lerp_color(palette["bg"], palette["hover"], t)
+        g_color = lerp_color(palette["gloss"], palette["gloss_hover"], t)
         try:
             canvas.itemconfigure(rect_id, fill=color)
             canvas.itemconfigure(gloss_id, fill=g_color)
@@ -115,8 +124,38 @@ def make_rounded_button(
         if command:
             command()
 
-    canvas.bind("<Enter>", on_enter)
-    canvas.bind("<Leave>", on_leave)
+    def apply_theme(dark):
+        button_bg = theme_color(bg, dark)
+        button_hover = theme_color(hover_bg, dark)
+        button_gloss = lerp_color(button_bg, "#FFFFFF", 0.28)
+        button_gloss_hover = lerp_color(button_hover, "#FFFFFF", 0.34)
+        parent_surface = theme_color(parent_bg, dark)
+        palette.update(
+            bg=button_bg,
+            hover=button_hover,
+            gloss=button_gloss,
+            gloss_hover=button_gloss_hover,
+        )
+        progress = state["step"] / 6.0
+        canvas.configure(bg=parent_surface)
+        canvas.itemconfigure(
+            rect_id,
+            fill=lerp_color(button_bg, button_hover, progress),
+            outline=lerp_color(button_bg, "#FFFFFF", 0.48),
+        )
+        canvas.itemconfigure(
+            gloss_id,
+            fill=lerp_color(button_gloss, button_gloss_hover, progress),
+        )
+        canvas.itemconfigure(
+            text_id, fill=theme_foreground(fg, dark))
+        canvas.itemconfigure(
+            shadow_id, fill=lerp_color(parent_surface, "#0F172A", 0.14))
+
+    canvas._apply_theme = apply_theme
+    if hover_enabled:
+        canvas.bind("<Enter>", on_enter)
+        canvas.bind("<Leave>", on_leave)
     canvas.bind("<Button-1>", on_click)
     return canvas
 

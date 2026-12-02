@@ -17,11 +17,56 @@ SIDEBAR_TEXT, SIDEBAR_MUTED = "#F1F5F9", "#94B3D8"
 PRIORITY_COLORS = {"High": RED, "Medium": ORANGE, "Low": GREEN}
 PRIORITY_LABELS = {"High": "Tinggi", "Medium": "Sedang", "Low": "Rendah"}
 STATUS_LABELS = {"Pending": "Belum selesai", "Completed": "Selesai"}
-DEFAULT_CATEGORIES = ("Pekerjaan", "Pribadi", "Rumah", "Keuangan", "Belajar", "Kesehatan")
-DARK_BG, DARK_CARD, DARK_TEXT, DARK_MUTED, DARK_BORDER = (
-    "#0B1120", "#131C31", "#F1F5F9", "#94A3B8", "#22304A"
+DARK_BG, DARK_CARD, DARK_TEXT, DARK_BODY, DARK_MUTED, DARK_BORDER = (
+    "#0B1120", "#131C31", "#F1F5F9", "#CBD5E1", "#94A3B8", "#22304A"
 )
+DARK_SURFACE, DARK_BLUE_LIGHT, DARK_HOVER = "#1A2740", "#162847", "#243653"
+DARK_RED_LIGHT, DARK_ORANGE_LIGHT, DARK_GREEN_LIGHT = (
+    "#3F2431", "#3D321E", "#1D3A32"
+)
+DARK_ORANGE, DARK_ORANGE_DARK = "#FBBF24", "#FCD34D"
 FONT = "Segoe UI"
+
+_LIGHT_DARK_COLORS = {
+    BG: DARK_BG,
+    WHITE: DARK_CARD,
+    NAVY: DARK_TEXT,
+    TEXT: DARK_BODY,
+    MUTED: DARK_MUTED,
+    BORDER: DARK_BORDER,
+    SLATE_LIGHT: DARK_SURFACE,
+    BLUE_LIGHT: DARK_BLUE_LIGHT,
+    PURPLE_LIGHT: DARK_BLUE_LIGHT,
+    HOVER_LIGHT: DARK_HOVER,
+    RED_LIGHT: DARK_RED_LIGHT,
+    ORANGE_LIGHT: DARK_ORANGE_LIGHT,
+    GREEN_LIGHT: DARK_GREEN_LIGHT,
+    ORANGE: DARK_ORANGE,
+    ORANGE_DARK: DARK_ORANGE_DARK,
+}
+_DARK_LIGHT_COLORS = {
+    dark_color: light_color
+    for light_color, dark_color in _LIGHT_DARK_COLORS.items()
+}
+_COLOR_OPTIONS = (
+    "background", "foreground", "activebackground", "activeforeground",
+    "highlightbackground", "highlightcolor", "insertbackground",
+    "selectbackground", "selectforeground", "disabledforeground",
+)
+_FOREGROUND_OPTIONS = {
+    "foreground", "activeforeground", "selectforeground", "disabledforeground",
+}
+
+
+def theme_color(color, dark=False):
+    color_map = _LIGHT_DARK_COLORS if dark else _DARK_LIGHT_COLORS
+    return color_map.get(color, color)
+
+
+def theme_foreground(color, dark=False):
+    if dark and color == WHITE:
+        return WHITE
+    return theme_color(color, dark)
 
 
 def setup_styles(root, dark=False):
@@ -55,6 +100,15 @@ def setup_styles(root, dark=False):
         borderwidth=0,
     )
     style.configure(
+        "Category.Treeview",
+        rowheight=46,
+        font=(FONT, 10),
+        background=bg_surface,
+        fieldbackground=bg_surface,
+        foreground=fg_text,
+        borderwidth=0,
+    )
+    style.configure(
         "Treeview.Heading",
         font=(FONT, 9, "bold"),
         background=heading_bg,
@@ -67,6 +121,23 @@ def setup_styles(root, dark=False):
         "Treeview",
         background=[("selected", sel_bg)],
         foreground=[("selected", sel_fg)],
+    )
+    style.map(
+        "Category.Treeview",
+        background=[("selected", sel_bg)],
+        foreground=[("selected", sel_fg)],
+    )
+    style.configure(
+        "Category.Treeview.Heading",
+        font=(FONT, 9, "bold"),
+        background=heading_bg,
+        foreground=fg_muted,
+        relief="flat",
+        padding=(12, 10),
+    )
+    style.map(
+        "Category.Treeview.Heading",
+        background=[("active", border_col)],
     )
 
     style.configure(
@@ -110,14 +181,17 @@ def setup_styles(root, dark=False):
         )
         style.map(
             f"{name}.TButton",
-            background=[("disabled", BORDER), ("active", hover)],
-            foreground=[("disabled", MUTED), ("active", WHITE)],
+            background=[
+                ("disabled", border_col),
+                ("active", theme_color(hover, dark)),
+            ],
+            foreground=[("disabled", fg_muted), ("active", WHITE)],
         )
 
     style.configure(
         "Ghost.TButton",
-        background=SLATE_LIGHT,
-        foreground=TEXT,
+        background=theme_color(SLATE_LIGHT, dark),
+        foreground=fg_text,
         font=(FONT, 10, "bold"),
         padding=(14, 7),
         borderwidth=0,
@@ -125,20 +199,67 @@ def setup_styles(root, dark=False):
     )
     style.map(
         "Ghost.TButton",
-        background=[("disabled", BG), ("active", HOVER_LIGHT)],
-        foreground=[("disabled", MUTED)],
+        background=[
+            ("disabled", theme_color(BG, dark)),
+            ("active", theme_color(HOVER_LIGHT, dark)),
+        ],
+        foreground=[("disabled", fg_muted)],
     )
 
     style.configure(
         "SmallGhost.TButton",
-        background=SLATE_LIGHT,
-        foreground=NAVY,
+        background=theme_color(SLATE_LIGHT, dark),
+        foreground=fg_text,
         font=(FONT, 9, "bold"),
         padding=(10, 4),
         borderwidth=0,
         focusthickness=0,
     )
-    style.map("SmallGhost.TButton", background=[("active", HOVER_LIGHT)])
+    style.map(
+        "SmallGhost.TButton",
+        background=[("active", theme_color(HOVER_LIGHT, dark))],
+    )
+
+
+def apply_widget_theme(widget, dark=False):
+    theme_callback = getattr(widget, "_apply_theme", None)
+    if theme_callback is not None:
+        theme_callback(dark)
+
+    if isinstance(widget, ttk.Treeview):
+        if dark:
+            widget.tag_configure(
+                "overdue", background=DARK_RED_LIGHT, foreground="#FDA4AF")
+            widget.tag_configure(
+                "soon", background=DARK_ORANGE_LIGHT,
+                foreground=DARK_ORANGE_DARK)
+            widget.tag_configure("done", foreground=DARK_MUTED)
+        else:
+            widget.tag_configure(
+                "overdue", background=RED_LIGHT, foreground=RED)
+            widget.tag_configure(
+                "soon", background=ORANGE_LIGHT, foreground=ORANGE_DARK)
+            widget.tag_configure("done", foreground=MUTED)
+
+    if not isinstance(widget, ttk.Widget):
+        available_options = set(widget.keys())
+        updates = {}
+        for option in _COLOR_OPTIONS:
+            if option not in available_options:
+                continue
+            current_color = widget.cget(option)
+            updated_color = (
+                theme_foreground(current_color, dark)
+                if option in _FOREGROUND_OPTIONS
+                else theme_color(current_color, dark)
+            )
+            if updated_color != current_color:
+                updates[option] = updated_color
+        if updates:
+            widget.configure(**updates)
+
+    for child in widget.winfo_children():
+        apply_widget_theme(child, dark)
 
 
 def make_card(parent, **frame_options):

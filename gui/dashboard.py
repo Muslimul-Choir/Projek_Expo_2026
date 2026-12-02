@@ -9,8 +9,9 @@ from gui.constants import MONTHS, MONTHS_SHORT, WEEKDAYS
 from gui.theme import (
     BG, WHITE, NAVY, BLUE, BLUE_ACCENT, GREEN, ORANGE, RED, MUTED, TEXT,
     BORDER, SLATE_LIGHT, PURPLE_LIGHT, BLUE_LIGHT, HOVER_LIGHT, BLUE_HOVER,
-    ORANGE_LIGHT, GREEN_LIGHT, RED_LIGHT, FONT, DEFAULT_CATEGORIES,
-    PRIORITY_LABELS, make_card, make_tree,
+    ORANGE_LIGHT, GREEN_LIGHT, RED_LIGHT, FONT,
+    PRIORITY_LABELS, DARK_CARD, DARK_TEXT, DARK_BORDER, DARK_BLUE_LIGHT,
+    DARK_HOVER, make_card, make_tree,
 )
 from models.task import PRIORITIES
 
@@ -58,52 +59,59 @@ def build_dashboard(parent, app):
         header_actions, "Mode Fokus", lambda: app.show_page("focus"),
         bg=SLATE_LIGHT, fg=NAVY, hover_bg=HOVER_LIGHT, parent_bg=BG,
         width=118, height=36, radius=10,
-    ).pack(side="left", padx=(0, 8))
-    make_rounded_button(
-        header_actions, "+ Tugas Baru", app.add_task,
-        bg=BLUE, fg=WHITE, hover_bg=BLUE_HOVER, parent_bg=BG,
-        width=132, height=36, radius=10,
     ).pack(side="left")
 
     quick_card = make_card(page)
     quick_card.grid(row=1, column=0, sticky="ew", pady=(0, 14))
     quick_inner = tk.Frame(quick_card, bg=WHITE)
-    quick_inner.pack(fill="x", padx=14, pady=10)
-    quick_inner.columnconfigure(1, weight=1)
+    quick_inner.pack(fill="x", padx=16, pady=12)
 
+    quick_header = tk.Frame(quick_inner, bg=WHITE)
+    quick_header.pack(fill="x")
     tk.Label(
-        quick_inner, text="TAMBAH CEPAT", font=(FONT, 8, "bold"),
-        bg=BLUE_LIGHT, fg=BLUE, padx=8, pady=4,
-    ).grid(row=0, column=0, padx=(0, 10))
+        quick_header, text="Tambah tugas cepat", font=(FONT, 11, "bold"),
+        bg=WHITE, fg=NAVY,
+    ).pack(side="left")
+    make_rounded_button(
+        quick_header, "Atur jenis tugas", lambda: app.show_page("categories"),
+        bg=SLATE_LIGHT, fg=NAVY, hover_bg=HOVER_LIGHT, parent_bg=WHITE,
+        width=132, height=30, radius=9, font=(FONT, 8, "bold"),
+    ).pack(side="right")
 
     app.quick_title_var = tk.StringVar()
-    app.quick_subject_var = tk.StringVar(value=DEFAULT_CATEGORIES[0])
-    app.quick_time_var = tk.StringVar(value="23:59")
+    app.quick_subject_var = tk.StringVar(
+        value=app.manager.subjects()[0] if app.manager.subjects() else "")
+    app.quick_time_var = tk.StringVar(value="23:00")
     app.quick_priority_var = tk.StringVar(value=PRIORITY_LABELS["Medium"])
 
     quick_entry = ttk.Entry(quick_inner, textvariable=app.quick_title_var)
-    quick_entry.grid(row=0, column=1, sticky="ew", padx=(0, 8))
+    quick_entry.pack(fill="x", pady=(8, 10))
     quick_entry.bind("<Return>", lambda _event: app.quick_add_task())
 
+    quick_controls = tk.Frame(quick_inner, bg=WHITE)
+    quick_controls.pack(fill="x")
+    quick_controls.columnconfigure(3, weight=1)
+    app.quick_subject_combo = ttk.Combobox(
+        quick_controls, textvariable=app.quick_subject_var,
+        values=app.manager.subjects(), state="readonly", width=15,
+    )
+    app.quick_subject_combo.grid(row=0, column=0, sticky="w", padx=(0, 8))
+    app.quick_time_combo = ttk.Combobox(
+        quick_controls, textvariable=app.quick_time_var,
+        values=tuple(f"{hour:02d}:00" for hour in range(24)),
+        state="readonly", width=7,
+    )
+    app.quick_time_combo.grid(row=0, column=1, sticky="w", padx=(0, 8))
     ttk.Combobox(
-        quick_inner, textvariable=app.quick_subject_var,
-        values=list(DEFAULT_CATEGORIES), width=11,
-    ).grid(row=0, column=2, padx=(0, 8))
-    ttk.Combobox(
-        quick_inner, textvariable=app.quick_time_var,
-        values=("08:00", "09:00", "12:00", "15:00", "17:00", "19:00", "21:00", "23:59"),
-        width=6,
-    ).grid(row=0, column=3, padx=(0, 8))
-    ttk.Combobox(
-        quick_inner, textvariable=app.quick_priority_var,
+        quick_controls, textvariable=app.quick_priority_var,
         values=[PRIORITY_LABELS[p] for p in PRIORITIES],
-        state="readonly", width=9,
-    ).grid(row=0, column=4, padx=(0, 8))
+        state="readonly", width=10,
+    ).grid(row=0, column=2, sticky="w", padx=(0, 8))
     make_rounded_button(
-        quick_inner, "Tambah", app.quick_add_task,
+        quick_controls, "Tambah", app.quick_add_task,
         bg=BLUE, fg=WHITE, hover_bg=BLUE_HOVER, parent_bg=WHITE,
         width=96, height=34, radius=10,
-    ).grid(row=0, column=5)
+    ).grid(row=0, column=4, sticky="e")
 
     content = tk.Frame(page, bg=BG)
     content.grid(row=2, column=0, sticky="nsew")
@@ -250,11 +258,6 @@ def _build_calendar_and_day_tasks(parent, app):
     app._day_tasks_title_label = tk.Label(
         day_header, text="Tugas hari ini", font=(FONT, 13, "bold"), bg=WHITE, fg=NAVY)
     app._day_tasks_title_label.grid(row=0, column=0, sticky="w")
-    tk.Button(
-        day_header, text="+", font=(FONT, 14, "bold"), width=3, relief="flat",
-        bg=BLUE, fg=WHITE, activebackground=BLUE_HOVER, activeforeground=WHITE,
-        cursor="hand2", command=app.add_task,
-    ).grid(row=0, column=1)
     day_tasks_table_frame, app.day_task_tree = make_tree(
         day_card,
         [("title", "Tugas"), ("subject", "Kategori"), ("time", "Jam")],
@@ -301,12 +304,18 @@ def render_progress_ring(app, completed, total, overdue):
             text="Semua tenggat terkendali", fg=GREEN
         )
 
+    dark = getattr(app, "_dark_mode", False)
+    surface = DARK_CARD if dark else WHITE
+    track_color = DARK_BORDER if dark else BORDER
+    text_color = DARK_TEXT if dark else NAVY
+
     def draw_frame(pct_val):
         try:
             if not canvas.winfo_exists():
                 return
+            canvas.configure(bg=surface)
             canvas.delete("all")
-            canvas.create_oval(6, 6, 62, 62, outline=BORDER, width=7)
+            canvas.create_oval(6, 6, 62, 62, outline=track_color, width=7)
             if pct_val > 0:
                 extent = -min(359.9, (pct_val / 100.0) * 360.0)
                 ring_color = GREEN if pct_val >= 70 else BLUE
@@ -316,7 +325,7 @@ def render_progress_ring(app, completed, total, overdue):
                 )
             canvas.create_text(
                 34, 34, text=f"{int(round(pct_val))}%",
-                font=(FONT, 11, "bold"), fill=NAVY,
+                font=(FONT, 11, "bold"), fill=text_color,
             )
         except tk.TclError:
             pass
@@ -343,6 +352,11 @@ def render_progress_ring(app, completed, total, overdue):
 
 def render_calendar(app):
     calendar_month = app._calendar_displayed_month
+    dark = getattr(app, "_dark_mode", False)
+    surface = DARK_CARD if dark else WHITE
+    text_color = DARK_TEXT if dark else NAVY
+    today_bg = DARK_BLUE_LIGHT if dark else PURPLE_LIGHT
+    hover_bg = DARK_HOVER if dark else HOVER_LIGHT
     app._calendar_month_label.config(
         text=f"{MONTHS[calendar_month.month - 1]} {calendar_month.year}")
     for widget in app._calendar_grid.grid_slaves():
@@ -361,15 +375,16 @@ def render_calendar(app):
             is_today = selected_date == date.today()
             has_tasks = selected_date in deadlines
             text = f"{day}\n{'•' if has_tasks else ' '}"
-            background = BLUE if is_selected else WHITE
-            foreground = WHITE if is_selected else NAVY
+            background = BLUE if is_selected else surface
+            foreground = WHITE if is_selected else text_color
             if is_today and not is_selected:
-                background, foreground = PURPLE_LIGHT, BLUE_HOVER
+                background = today_bg
+                foreground = BLUE_HOVER if not dark else "#93C5FD"
             button = tk.Button(
                 app._calendar_grid, text=text, font=(FONT, 9, "bold"),
                 width=4, height=2, relief="flat", bd=0, cursor="hand2",
-                bg=background, fg=foreground, activebackground=HOVER_LIGHT,
-                activeforeground=NAVY,
+                bg=background, fg=foreground, activebackground=hover_bg,
+                activeforeground=text_color,
                 command=lambda chosen_date=selected_date: app._select_calendar_date(chosen_date),
             )
             button.grid(row=week_index, column=column, sticky="nsew", padx=2, pady=1)

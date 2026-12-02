@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox
 from core.reminder_manager import ReminderManager
 from core.task_manager import TaskManager
 from gui.animations import launch_confetti, show_toast
+from gui.category_page import build_category_page
 from gui.constants import MONTHS_SHORT
 from gui.dashboard import build_dashboard, render_calendar, render_progress_ring
 from gui.focus_page import build_focus_page
@@ -18,9 +19,9 @@ from gui.task_page import (
     build_task_detail_window, build_task_form_window, build_task_page,
 )
 from gui.theme import (
-    BG, BLUE, BORDER, DARK_BG, DARK_CARD, DARK_MUTED, DARK_TEXT, FONT,
+    BG, BLUE, BORDER, DARK_BG, DARK_CARD, DARK_TEXT, FONT,
     GREEN, MUTED, NAVY, PRIORITY_COLORS, PRIORITY_LABELS, STATUS_LABELS,
-    TEXT, WHITE, setup_styles,
+    WHITE, apply_widget_theme, setup_styles,
 )
 from utils.validators import ValidationError, validate_task_form, validate_task_id
 
@@ -63,6 +64,7 @@ class SmartTodoApp(tk.Tk):
         self.pages = {
             "dashboard": build_dashboard(self.content, self),
             "tasks": build_task_page(self.content, self),
+            "categories": build_category_page(self.content, self),
             "focus": build_focus_page(self.content, self),
             "reminder": build_reminder_page(self.content, self),
         }
@@ -173,42 +175,72 @@ class SmartTodoApp(tk.Tk):
         self.quick_title_var.set("")
         show_toast(self, f"Tugas '{title}' ditambahkan!", "success")
 
+    def select_subject(self, _event=None):
+        selected = self.category_tree.selection()
+        if selected:
+            subject = self.category_tree.item(selected[0], "values")[0]
+            self.category_name_var.set(subject)
+
+    def add_subject(self):
+        try:
+            self.manager.add_subject(self.category_name_var.get())
+        except ValueError as error:
+            messagebox.showerror("Jenis tugas tidak valid", str(error))
+            return
+        self.category_name_var.set("")
+        show_toast(self, "Jenis tugas berhasil ditambahkan.", "success")
+
+    def rename_subject(self):
+        selected = self.category_tree.selection()
+        if not selected:
+            messagebox.showerror("Gagal", "Pilih jenis tugas yang ingin diubah.")
+            return
+        current_subject = self.category_tree.item(selected[0], "values")[0]
+        try:
+            self.manager.rename_subject(
+                current_subject, self.category_name_var.get())
+        except (KeyError, ValueError) as error:
+            messagebox.showerror("Gagal mengubah jenis tugas", str(error))
+            return
+        self.category_name_var.set("")
+        show_toast(self, "Jenis tugas berhasil diperbarui.", "success")
+
+    def delete_subject(self):
+        selected = self.category_tree.selection()
+        if not selected:
+            messagebox.showerror("Gagal", "Pilih jenis tugas yang ingin dihapus.")
+            return
+        subject = self.category_tree.item(selected[0], "values")[0]
+        if not messagebox.askyesno(
+            "Konfirmasi", f"Hapus jenis tugas '{subject}'?"
+        ):
+            return
+        try:
+            self.manager.delete_subject(subject)
+        except (KeyError, ValueError) as error:
+            messagebox.showerror("Gagal menghapus jenis tugas", str(error))
+            return
+        self.category_name_var.set("")
+        show_toast(self, "Jenis tugas berhasil dihapus.", "success")
+
     def toggle_theme(self):
         self._dark_mode = not self._dark_mode
         setup_styles(self, dark=self._dark_mode)
         app_bg = DARK_BG if self._dark_mode else BG
-        card_bg = DARK_CARD if self._dark_mode else WHITE
-        fg_main = DARK_TEXT if self._dark_mode else NAVY
-        fg_muted = DARK_MUTED if self._dark_mode else MUTED
-
         self.configure(bg=app_bg)
         self.content.configure(bg=app_bg)
+        apply_widget_theme(self.content, dark=self._dark_mode)
+        for window_attr in (
+            "_form_window", "_detail_window",
+            "_date_picker_window", "_time_picker_window",
+        ):
+            window = getattr(self, window_attr, None)
+            if window is not None and window.winfo_exists():
+                apply_widget_theme(window, dark=self._dark_mode)
         self.theme_toggle_btn.config(
             text="☀  Mode Terang" if self._dark_mode else "☾  Mode Gelap"
         )
-
-        def recolor(widget):
-            for child in widget.winfo_children():
-                if isinstance(child, tk.Frame):
-                    cur_bg = child.cget("bg")
-                    if cur_bg in (BG, DARK_BG):
-                        child.configure(bg=app_bg)
-                    elif cur_bg in (WHITE, DARK_CARD):
-                        child.configure(bg=card_bg)
-                elif isinstance(child, tk.Label):
-                    cur_bg = child.cget("bg")
-                    if cur_bg in (BG, DARK_BG):
-                        child.configure(bg=app_bg)
-                    elif cur_bg in (WHITE, DARK_CARD):
-                        child.configure(bg=card_bg)
-                    cur_fg = child.cget("fg")
-                    if cur_fg in (NAVY, TEXT, DARK_TEXT):
-                        child.configure(fg=fg_main)
-                    elif cur_fg in (MUTED, DARK_MUTED):
-                        child.configure(fg=fg_muted)
-                recolor(child)
-
-        recolor(self.content)
+        self.refresh_all()
         self._render_pomodoro()
         show_toast(
             self,
@@ -219,6 +251,7 @@ class SmartTodoApp(tk.Tk):
     def open_form(self, task=None):
         if self._form_window is None or not self._form_window.winfo_exists():
             self._form_window = build_task_form_window(self, self)
+            apply_widget_theme(self._form_window, dark=self._dark_mode)
             self._form_window.transient(self)
             self._form_window.protocol("WM_DELETE_WINDOW", self.cancel_form)
 
@@ -329,6 +362,7 @@ class SmartTodoApp(tk.Tk):
             except tk.TclError:
                 pass
         self._detail_window = build_task_detail_window(self, self, task)
+        apply_widget_theme(self._detail_window, dark=self._dark_mode)
 
     def complete_selected_task(self):
         task = self._selected_task()
@@ -416,18 +450,61 @@ class SmartTodoApp(tk.Tk):
         self.priority_filter_var.set("Semua")
 
     def refresh_all(self):
-        for page_name in ("dashboard", "tasks", "focus", "reminder"):
+        for page_name in ("dashboard", "tasks", "categories", "focus", "reminder"):
             self._refresh_page(page_name)
 
     def _refresh_page(self, page_name):
         refreshers = {
             "dashboard": self._refresh_dashboard,
             "tasks": self._refresh_tasks,
+            "categories": self._refresh_categories,
             "focus": self._refresh_focus,
             "reminder": self._refresh_reminders,
         }
         refreshers[page_name]()
         self._update_badges()
+
+    def _refresh_categories(self):
+        subjects = self.manager.subjects()
+        for combo_name, variable_name in (
+            ("quick_subject_combo", "quick_subject_var"),
+            ("subject_form_combo", "subject_var"),
+        ):
+            combo = getattr(self, combo_name, None)
+            variable = getattr(self, variable_name, None)
+            if (
+                combo is None
+                or variable is None
+                or not combo.winfo_exists()
+            ):
+                continue
+            combo.configure(values=subjects)
+            if variable.get() not in subjects:
+                variable.set(subjects[0] if subjects else "")
+
+        selected_subject = None
+        if hasattr(self, "category_tree"):
+            selected = self.category_tree.selection()
+            if selected:
+                selected_subject = self.category_tree.item(
+                    selected[0], "values")[0]
+            self.category_tree.delete(*self.category_tree.get_children())
+            self.category_count_label.config(text=f"{len(subjects)} jenis")
+            for index, subject in enumerate(subjects):
+                item_id = str(index)
+                usage_count = sum(
+                    1 for task in self.manager.tasks
+                    if task.subject == subject
+                )
+                usage_text = (
+                    f"{usage_count} tugas"
+                    if usage_count != 1
+                    else "1 tugas"
+                )
+                self.category_tree.insert(
+                    "", "end", iid=item_id, values=(subject, usage_text))
+                if subject == selected_subject:
+                    self.category_tree.selection_set(item_id)
 
     def _update_badges(self):
         stats = self.manager.statistics()

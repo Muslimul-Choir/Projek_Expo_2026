@@ -5,11 +5,16 @@ from datetime import datetime, timedelta
 
 from models.task import Task, PRIORITY_RANK
 
+DEFAULT_SUBJECTS = (
+    "Pekerjaan", "Pribadi", "Rumah", "Keuangan", "Belajar", "Kesehatan",
+)
+
 
 class TaskManager:
     def __init__(self):
         self._tasks = []        # List of Task (data hanya di memori)
         self._next_id = 1
+        self._subjects = list(DEFAULT_SUBJECTS)
         self._listeners = []    # observer: dipanggil tiap data berubah
 
     def add_listener(self, callback):
@@ -46,6 +51,7 @@ class TaskManager:
 
     def add_task(self, title, description, subject, deadline, priority):
         task = Task(self._next_id, title, description, subject, deadline, priority)
+        task.subject = self._register_subject(task.subject)
         self._next_id += 1
         self._tasks.append(task)
         self._notify()
@@ -62,6 +68,7 @@ class TaskManager:
         task.title = title
         task.description = description
         task.subject = subject
+        task.subject = self._register_subject(task.subject)
         task.deadline = deadline
         task.priority = priority
         self._notify()
@@ -92,7 +99,71 @@ class TaskManager:
         return removed_count
 
     def subjects(self):
-        return sorted({task.subject for task in self._tasks if task.subject})
+        return list(self._subjects)
+
+    def add_subject(self, subject):
+        subject = self._normalize_subject(subject)
+        if self._subject_exists(subject):
+            raise ValueError("Jenis tugas tersebut sudah tersedia.")
+        self._subjects.append(subject)
+        self._notify()
+        return subject
+
+    def rename_subject(self, current_subject, new_subject):
+        new_subject = self._normalize_subject(new_subject)
+        if current_subject not in self._subjects:
+            raise KeyError(f"Jenis tugas '{current_subject}' tidak ditemukan.")
+        if current_subject == new_subject:
+            return current_subject
+        if self._subject_exists(new_subject, excluding=current_subject):
+            raise ValueError("Jenis tugas tersebut sudah tersedia.")
+
+        self._subjects[self._subjects.index(current_subject)] = new_subject
+        for task in self._tasks:
+            if task.subject == current_subject:
+                task.subject = new_subject
+        self._notify()
+        return new_subject
+
+    def delete_subject(self, subject):
+        if subject not in self._subjects:
+            raise KeyError(f"Jenis tugas '{subject}' tidak ditemukan.")
+        if len(self._subjects) == 1:
+            raise ValueError("Minimal harus ada satu jenis tugas.")
+        if any(task.subject == subject for task in self._tasks):
+            raise ValueError("Jenis tugas ini masih digunakan oleh tugas.")
+        self._subjects.remove(subject)
+        self._notify()
+
+    @staticmethod
+    def _normalize_subject(subject):
+        if subject is not None and not isinstance(subject, str):
+            raise ValueError("Nama jenis tugas harus berupa teks.")
+        subject = (subject or "").strip()
+        if not subject:
+            raise ValueError("Nama jenis tugas tidak boleh kosong.")
+        if len(subject) > 40:
+            raise ValueError("Nama jenis tugas maksimal 40 karakter.")
+        return subject
+
+    def _subject_exists(self, subject, excluding=None):
+        return any(
+            existing != excluding and existing.casefold() == subject.casefold()
+            for existing in self._subjects
+        )
+
+    def _register_subject(self, subject):
+        existing_subject = next(
+            (
+                existing for existing in self._subjects
+                if existing.casefold() == subject.casefold()
+            ),
+            None,
+        )
+        if existing_subject is not None:
+            return existing_subject
+        self._subjects.append(subject)
+        return subject
 
     # ---------- pengurutan, pencarian, filter ----------
     def sorted_by_deadline(self, tasks=None):
@@ -184,6 +255,7 @@ class TaskManager:
     def save_json(self, path):
         json_data = {
             "next_id": self._next_id,
+            "subjects": self._subjects,
             "tasks": [task.to_dict() for task in self._tasks],
         }
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -197,6 +269,20 @@ class TaskManager:
             (Task.from_dict(task_data) for task_data in json_data["tasks"]),
             key=lambda task: task.task_id,
         )
+        stored_subjects = json_data.get("subjects", DEFAULT_SUBJECTS)
+        if not isinstance(stored_subjects, list):
+            raise ValueError("Daftar jenis tugas pada file data tidak valid.")
+        self._subjects = []
+        for subject in stored_subjects:
+            if not isinstance(subject, str):
+                raise ValueError("Nama jenis tugas pada file data tidak valid.")
+            normalized_subject = self._normalize_subject(subject)
+            if not self._subject_exists(normalized_subject):
+                self._subjects.append(normalized_subject)
+        for task in loaded_tasks:
+            task.subject = self._register_subject(task.subject)
+        if not self._subjects:
+            self._subjects = list(DEFAULT_SUBJECTS)
         self._tasks = loaded_tasks
         stored_next_id = int(json_data.get("next_id", 1))
         next_available_id = (

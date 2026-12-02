@@ -67,3 +67,15 @@ Semua halaman memakai sidebar kiri (Ringkasan, Daftar tugas, Mode fokus, Penging
 | | Tugas | Kategori | Tenggat | Sisa waktu                  ||
 | [Periksa sekarang]                                         |
 ```
+
+## Jenis tugas
+```
+| Jenis tugas                                                |
+| Nama jenis tugas [________________________] [Tambah]      |
+|                   [Ubah nama] [Hapus]                     |
+| Kategori tersimpan                                        |
+| +--------------------------------------------------------+ |
+| | Jenis tugas                                             | |
+| | ...                                                     | |
+| +--------------------------------------------------------+ |
+```

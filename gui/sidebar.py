@@ -10,6 +10,7 @@ from gui.theme import (
 NAV_ITEMS = (
     ("dashboard", "Ringkasan"),
     ("tasks", "Daftar tugas"),
+    ("categories", "Jenis tugas"),
     ("focus", "Mode fokus"),
     ("reminder", "Pengingat"),
 )
@@ -217,6 +218,12 @@ def _draw_nav_icon(canvas, key, color):
                 11 - radius, 11 - radius, 11 + radius, 11 + radius,
                 outline=color, width=1.5,
             )
+    elif key == "categories":
+        canvas.create_polygon(
+            3, 5, 12, 5, 20, 11, 12, 18, 3, 18,
+            fill="", outline=color, width=1.6,
+        )
+        canvas.create_oval(6, 8, 9, 11, outline=color, width=1.3)
     else:
         canvas.create_line(6, 16, 16, 16, 19, 19, 3, 19, 6, 16,
                           fill=color, width=1.6, joinstyle="round")

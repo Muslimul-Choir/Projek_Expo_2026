@@ -30,6 +30,7 @@ Tugas dan kegiatan yang tersebar sering terlupakan atau terlambat diselesaikan k
 | FR-09 | Pengguna dapat mencari dan memfilter berdasarkan status serta prioritas. |
 | FR-10 | Input divalidasi dan kesalahan ditampilkan melalui dialog. |
 | FR-11 | Pencarian tugas berdasarkan ID memakai fungsi rekursif (binary search). |
+| FR-12 | Pengguna dapat menambah, mengubah nama, dan menghapus jenis tugas melalui halaman khusus; jenis tugas disimpan lokal, nama baru memperbarui tugas terkait, dan jenis yang sedang dipakai tidak dapat dihapus. |
 
 ## 6. Non-Functional Requirements
 - Responsif terhadap ukuran jendela; UI konsisten dan modern.

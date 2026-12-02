@@ -5,13 +5,17 @@ import sys
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta
+from tkinter import ttk
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gui.application as app_module
 import main as entrypoint
 from gui.constants import MONTHS
-from gui.theme import BLUE, NAVY, SIDEBAR_ACTIVE
+from gui.theme import (
+    BG, BLUE, DARK_BG, DARK_CARD, DARK_SURFACE, DARK_TEXT, NAVY,
+    SIDEBAR_ACTIVE, SLATE_LIGHT,
+)
 
 
 class TestSmartTodoGUI(unittest.TestCase):
@@ -41,7 +45,17 @@ class TestSmartTodoGUI(unittest.TestCase):
         dashboard_nav = self.app.nav_buttons["dashboard"]
         self.assertEqual(dashboard_nav["indicator"].cget("bg"), BLUE)
         self.assertGreater(len(dashboard_nav["icon"].find_all()), 0)
-        for key in ("dashboard", "tasks", "focus", "reminder"):
+        category_icon = self.app.nav_buttons["categories"]["icon"]
+        reminder_icon = self.app.nav_buttons["reminder"]["icon"]
+        self.assertIn(
+            "polygon",
+            tuple(category_icon.type(item) for item in category_icon.find_all()),
+        )
+        self.assertIn(
+            "arc",
+            tuple(reminder_icon.type(item) for item in reminder_icon.find_all()),
+        )
+        for key in ("dashboard", "tasks", "categories", "focus", "reminder"):
             self.app.show_page(key)
             self.app.update()
         self.assertEqual(self.app.nav_buttons["reminder"]["row"].cget("bg"), SIDEBAR_ACTIVE)
@@ -139,6 +153,29 @@ class TestSmartTodoGUI(unittest.TestCase):
         self.assertEqual(self.app.focus_done_icon.winfo_manager(), "pack")
 
     def test_search_filter_widgets(self):
+        widgets = list(self.app.pages["tasks"].winfo_children())
+        while widgets:
+            widget = widgets.pop()
+            if (
+                isinstance(widget, app_module.tk.Canvas)
+                and widget.cget("cursor") == "hand2"
+            ):
+                self.assertFalse(widget.bind("<Enter>"))
+                self.assertFalse(widget.bind("<Leave>"))
+            widgets.extend(widget.winfo_children())
+
+        reset_shape = self.app.reset_filters_button.find_all()[1]
+        self.assertEqual(
+            self.app.reset_filters_button.itemcget(reset_shape, "fill"),
+            SLATE_LIGHT,
+        )
+        self.app.toggle_theme()
+        self.assertEqual(
+            self.app.reset_filters_button.itemcget(reset_shape, "fill"),
+            DARK_SURFACE.lower(),
+        )
+        self.app.toggle_theme()
+
         self.app.search_filter_var.set("proposal")
         self.app.update()
         self.assertEqual(len(self.app.task_tree.get_children()), 1)
@@ -268,8 +305,39 @@ class TestSmartTodoGUI(unittest.TestCase):
 
         self.app.toggle_theme()
         self.assertTrue(self.app._dark_mode)
+        self.assertTrue(all(
+            page.cget("bg") == DARK_BG for page in self.app.pages.values()
+        ))
+        self.assertEqual(
+            ttk.Style(self.app).lookup(
+                "Category.Treeview", "fieldbackground"),
+            DARK_CARD,
+        )
+        category_editor = (
+            self.app.pages["categories"].winfo_children()[1].winfo_children()[0]
+        )
+        icon_button = next(
+            widget for widget in category_editor.winfo_children()
+            if hasattr(widget, "_apply_theme")
+        )
+        text_item = next(
+            item for item in icon_button.find_all()
+            if icon_button.type(item) == "text"
+        )
+        self.assertEqual(icon_button.itemcget(text_item, "fill"), "#FFFFFF")
+        self.app.open_form()
+        self.assertEqual(self.app._form_window.cget("bg"), DARK_BG)
+        self.assertEqual(self.app.form_title_label.cget("fg"), DARK_TEXT)
+        self.app.date_picker_button.invoke()
+        date_popup = self.app._date_picker_window
+        self.assertEqual(date_popup.cget("bg"), DARK_BG)
         self.app.toggle_theme()
         self.assertFalse(self.app._dark_mode)
+        self.assertTrue(all(
+            page.cget("bg") == BG for page in self.app.pages.values()
+        ))
+        self.assertEqual(date_popup.cget("bg"), BG)
+        self.app.cancel_form()
 
     def test_quick_add_custom_time_and_time_picker(self):
         self.app.quick_title_var.set("Meeting pagi")
@@ -283,6 +351,49 @@ class TestSmartTodoGUI(unittest.TestCase):
         self.assertTrue(self.app._time_picker_window.winfo_exists())
         self.app.cancel_form()
         self.assertIsNone(self.app._time_picker_window)
+
+    def test_quick_add_has_all_hours_and_category_management(self):
+        self.assertEqual(
+            self.app.quick_subject_combo.cget("values"),
+            tuple(self.app.manager.subjects()),
+        )
+        self.assertEqual(
+            tuple(self.app.quick_time_combo.cget("values")),
+            tuple(f"{hour:02d}:00" for hour in range(24)),
+        )
+        self.app.quick_time_var.set("00:00")
+        self.app.quick_title_var.set("Pilihan jam pertama")
+        self.app.quick_add_task()
+        self.assertEqual(
+            self.app.manager.tasks[-1].deadline.strftime("%H:%M"), "00:00")
+
+        self.app.category_name_var.set("Acara")
+        self.app.add_subject()
+        category_item = next(
+            item for item in self.app.category_tree.get_children()
+            if self.app.category_tree.item(item, "values")[0] == "Acara"
+        )
+        self.app.category_tree.selection_set(category_item)
+        self.app.category_name_var.set("Kegiatan")
+        self.app.rename_subject()
+        self.assertIn("Kegiatan", self.app.quick_subject_combo.cget("values"))
+
+        renamed_item = next(
+            item for item in self.app.category_tree.get_children()
+            if self.app.category_tree.item(item, "values")[0] == "Kegiatan"
+        )
+        self.app.category_tree.selection_set(renamed_item)
+        self.app.delete_subject()
+        self.assertNotIn("Kegiatan", self.app.manager.subjects())
+
+        used_category = next(
+            item for item in self.app.category_tree.get_children()
+            if self.app.category_tree.item(item, "values")[0] == "Pribadi"
+        )
+        self.app.category_tree.selection_set(used_category)
+        self.app.delete_subject()
+        self.messagebox_mocks["showerror"].assert_called()
+        self.assertIn("Pribadi", self.app.manager.subjects())
 
 
 if __name__ == "__main__":

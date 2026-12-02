@@ -1,15 +1,13 @@
 {
-  "next_id": 10,
-  "tasks": [
-    {
-      "id": 9,
-      "title": "NFP Desember",
-      "description": "GASS SELLL",
-      "subject": "Keuangan",
-      "deadline": "2026-12-04 20:20",
-      "priority": "High",
-      "status": "Pending",
-      "created": "2026-12-02 09:45"
-    }
-  ]
+  "next_id": 1,
+  "subjects": [
+    "Pekerjaan",
+    "Pribadi",
+    "Rumah",
+    "Keuangan",
+    "Belajar",
+    "Kesehatan",
+    "Tes"
+  ],
+  "tasks": []
 }
