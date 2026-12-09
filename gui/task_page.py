@@ -8,7 +8,8 @@ from gui.animations import make_rounded_button
 from gui.constants import MONTHS, WEEKDAYS
 from gui.theme import (
     BG, WHITE, TEXT, MUTED, FONT, NAVY, BLUE, BLUE_HOVER, HOVER_LIGHT,
-    BORDER, GREEN, RED, ORANGE, BLUE_LIGHT, GREEN_LIGHT, RED_LIGHT,
+    BORDER, BUTTON_BORDER, DARK_BUTTON_BORDER, DARK_HOVER, DARK_SURFACE,
+    DARK_TEXT, GREEN, RED, ORANGE, BLUE_LIGHT, GREEN_LIGHT, RED_LIGHT,
     ORANGE_LIGHT, SLATE_LIGHT,
     PRIORITY_COLORS, PRIORITY_LABELS, STATUS_LABELS,
     apply_widget_theme, make_card, make_badge, page_header, make_tree,
@@ -83,6 +84,11 @@ def _open_date_picker(parent, app):
         close()
 
     def render_month():
+        dark = app._dark_mode
+        button_bg = DARK_SURFACE if dark else SLATE_LIGHT
+        button_fg = DARK_TEXT if dark else NAVY
+        button_hover = DARK_HOVER if dark else HOVER_LIGHT
+        button_border = DARK_BUTTON_BORDER if dark else BUTTON_BORDER
         month_label.config(
             text=f"{MONTHS[displayed_month - 1]} {displayed_year}")
         previous_button.configure(
@@ -104,10 +110,13 @@ def _open_date_picker(parent, app):
                 is_selected = day_date == selected_date
                 tk.Button(
                     grid, text=str(day), font=(FONT, 9), width=4, relief="flat",
-                    bd=0, bg=BLUE if is_selected else WHITE,
-                    fg=WHITE if is_selected else NAVY,
-                    activebackground=BLUE_HOVER if is_selected else HOVER_LIGHT,
-                    activeforeground=WHITE if is_selected else NAVY,
+                    bd=0, bg=BLUE if is_selected else button_bg,
+                    fg=WHITE if is_selected else button_fg,
+                    activebackground=BLUE_HOVER if is_selected else button_hover,
+                    activeforeground=WHITE if is_selected else button_fg,
+                    highlightthickness=1,
+                    highlightbackground=button_border,
+                    highlightcolor=button_border,
                     state="disabled" if is_past else "normal",
                     command=lambda selected_day=day: choose_day(selected_day),
                 ).grid(row=row, column=column, sticky="nsew", padx=1, pady=1)
@@ -121,7 +130,8 @@ def _open_date_picker(parent, app):
         parent.winfo_height() - popup.winfo_height()
     ) // 2
     popup.geometry(f"+{max(popup_x, 0)}+{max(popup_y, 0)}")
-    apply_widget_theme(popup, dark=app._dark_mode)
+    if app._dark_mode:
+        apply_widget_theme(popup, dark=True)
 
 
 def _open_time_picker(parent, app):
@@ -173,11 +183,13 @@ def _open_time_picker(parent, app):
 
     def pick_hour(h):
         selected["hour"] = h
+        button_bg = DARK_SURFACE if app._dark_mode else SLATE_LIGHT
+        button_fg = DARK_TEXT if app._dark_mode else NAVY
         for hr, btn in hour_buttons.items():
             is_sel = hr == h
             btn.configure(
-                bg=BLUE if is_sel else SLATE_LIGHT,
-                fg=WHITE if is_sel else NAVY,
+                bg=BLUE if is_sel else button_bg,
+                fg=WHITE if is_sel else button_fg,
             )
         sync_preview()
 
@@ -187,6 +199,8 @@ def _open_time_picker(parent, app):
         btn = tk.Button(
             hour_grid, text=f"{h:02d}", width=4, font=(FONT, 9, "bold"),
             relief="flat", bd=0, cursor="hand2", pady=4,
+            highlightthickness=1, highlightbackground=BUTTON_BORDER,
+            highlightcolor=BUTTON_BORDER,
             bg=BLUE if is_sel else SLATE_LIGHT,
             fg=WHITE if is_sel else NAVY,
             activebackground=HOVER_LIGHT,
@@ -203,11 +217,13 @@ def _open_time_picker(parent, app):
 
     def pick_minute(m):
         selected["minute"] = m
+        button_bg = DARK_SURFACE if app._dark_mode else SLATE_LIGHT
+        button_fg = DARK_TEXT if app._dark_mode else NAVY
         for mn, btn in min_buttons.items():
             is_sel = mn == m
             btn.configure(
-                bg=BLUE if is_sel else SLATE_LIGHT,
-                fg=WHITE if is_sel else NAVY,
+                bg=BLUE if is_sel else button_bg,
+                fg=WHITE if is_sel else button_fg,
             )
         sync_preview()
 
@@ -217,6 +233,8 @@ def _open_time_picker(parent, app):
         btn = tk.Button(
             min_grid, text=f"{m:02d}", width=4, font=(FONT, 9, "bold"),
             relief="flat", bd=0, cursor="hand2", pady=4,
+            highlightthickness=1, highlightbackground=BUTTON_BORDER,
+            highlightcolor=BUTTON_BORDER,
             bg=BLUE if is_sel else SLATE_LIGHT,
             fg=WHITE if is_sel else NAVY,
             activebackground=HOVER_LIGHT,
@@ -235,7 +253,8 @@ def _open_time_picker(parent, app):
     px = parent.winfo_rootx() + (parent.winfo_width() - popup.winfo_width()) // 2
     py = parent.winfo_rooty() + (parent.winfo_height() - popup.winfo_height()) // 2
     popup.geometry(f"+{max(px, 0)}+{max(py, 0)}")
-    apply_widget_theme(popup, dark=app._dark_mode)
+    if app._dark_mode:
+        apply_widget_theme(popup, dark=True)
 
 
 def build_task_page(parent, app):

@@ -13,7 +13,7 @@ Saat pertama dijalankan, 5 tugas contoh dimuat. Data disimpan otomatis di `data/
 Python membuat folder `__pycache__` dan file `.pyc` secara otomatis sebagai cache bytecode; keduanya bukan source code, aman dihapus, dan diabaikan Git.
 
 ## Fitur Utama
-- **UI Glossy Premium & Animasi**: Tombol pill glossy dengan efek hover halus, notifikasi toast mengambang (*slide-in/out*), animasi konfeti saat tugas selesai, serta progres ring (*donut chart*) beranimasi.
+- **UI Glossy Premium & Animasi**: Tombol pill dengan garis tepi kontras agar jelas pada mode terang maupun gelap, efek hover halus, notifikasi toast mengambang (*slide-in/out*), animasi konfeti saat tugas selesai, serta progres ring (*donut chart*) beranimasi.
 - **Mode Gelap & Terang (*Dark / Light Mode*)**: Beralih tema secara instan melalui tombol di sidebar.
 - **Dashboard & Tambah Cepat (Quick Add)**: Ringkasan statistik, progres penyelesaian, kalender tenggat interaktif, serta input tugas cepat dengan kategori yang dapat dikelola dan pilihan jam lengkap 00.00–23.00.
 - **Pengelolaan Jenis Tugas**: Tambah, ubah nama, dan hapus kategori dari halaman khusus. Kategori disimpan di `data/tasks.json`; nama baru memperbarui tugas terkait dan kategori yang masih dipakai tidak dapat dihapus.

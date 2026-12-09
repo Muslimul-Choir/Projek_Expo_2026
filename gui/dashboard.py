@@ -8,9 +8,11 @@ from gui.animations import ease_out_cubic, make_rounded_button
 from gui.constants import MONTHS, MONTHS_SHORT, WEEKDAYS
 from gui.theme import (
     BG, WHITE, NAVY, BLUE, BLUE_ACCENT, GREEN, ORANGE, RED, MUTED, TEXT,
-    BORDER, SLATE_LIGHT, PURPLE_LIGHT, BLUE_LIGHT, HOVER_LIGHT, BLUE_HOVER,
+    BORDER, BUTTON_BORDER, SLATE_LIGHT, PURPLE_LIGHT, BLUE_LIGHT, HOVER_LIGHT,
+    BLUE_HOVER,
     ORANGE_LIGHT, GREEN_LIGHT, RED_LIGHT, FONT,
-    PRIORITY_LABELS, DARK_CARD, DARK_TEXT, DARK_BORDER, DARK_BLUE_LIGHT,
+    PRIORITY_LABELS, DARK_CARD, DARK_TEXT, DARK_BORDER, DARK_BUTTON_BORDER,
+    DARK_SURFACE, DARK_BLUE_LIGHT,
     DARK_HOVER, make_card, make_tree,
 )
 from models.task import PRIORITIES
@@ -196,8 +198,10 @@ def _build_overview(parent, app):
     ).grid(row=0, column=0, sticky="w")
     tk.Button(
         upcoming_header, text="Lihat semua →", font=(FONT, 9, "bold"),
-        bg=WHITE, fg=BLUE, relief="flat", bd=0, cursor="hand2",
-        activebackground=WHITE, activeforeground=BLUE_HOVER,
+        bg=SLATE_LIGHT, fg=BLUE, relief="flat", bd=0, cursor="hand2",
+        highlightthickness=1, highlightbackground=BUTTON_BORDER,
+        highlightcolor=BUTTON_BORDER,
+        activebackground=HOVER_LIGHT, activeforeground=BLUE_HOVER,
         command=lambda: app.show_page("tasks"),
     ).grid(row=0, column=1, sticky="e")
 
@@ -229,7 +233,9 @@ def _build_calendar_and_day_tasks(parent, app):
     controls.columnconfigure(1, weight=1)
     tk.Button(
         controls, text="‹", font=(FONT, 14), width=3, relief="flat",
-        bg=WHITE, fg=NAVY, activebackground=PURPLE_LIGHT, cursor="hand2",
+        bg=SLATE_LIGHT, fg=NAVY, activebackground=PURPLE_LIGHT, cursor="hand2",
+        highlightthickness=1, highlightbackground=BUTTON_BORDER,
+        highlightcolor=BUTTON_BORDER,
         command=lambda: app._change_calendar_month(-1),
     ).grid(row=0, column=0, sticky="w")
     app._calendar_month_label = tk.Label(
@@ -237,7 +243,9 @@ def _build_calendar_and_day_tasks(parent, app):
     app._calendar_month_label.grid(row=0, column=1)
     tk.Button(
         controls, text="›", font=(FONT, 14), width=3, relief="flat",
-        bg=WHITE, fg=NAVY, activebackground=PURPLE_LIGHT, cursor="hand2",
+        bg=SLATE_LIGHT, fg=NAVY, activebackground=PURPLE_LIGHT, cursor="hand2",
+        highlightthickness=1, highlightbackground=BUTTON_BORDER,
+        highlightcolor=BUTTON_BORDER,
         command=lambda: app._change_calendar_month(1),
     ).grid(row=0, column=2, sticky="e")
 
@@ -353,7 +361,8 @@ def render_progress_ring(app, completed, total, overdue):
 def render_calendar(app):
     calendar_month = app._calendar_displayed_month
     dark = getattr(app, "_dark_mode", False)
-    surface = DARK_CARD if dark else WHITE
+    surface = DARK_SURFACE if dark else SLATE_LIGHT
+    button_border = DARK_BUTTON_BORDER if dark else BUTTON_BORDER
     text_color = DARK_TEXT if dark else NAVY
     today_bg = DARK_BLUE_LIGHT if dark else PURPLE_LIGHT
     hover_bg = DARK_HOVER if dark else HOVER_LIGHT
@@ -383,6 +392,8 @@ def render_calendar(app):
             button = tk.Button(
                 app._calendar_grid, text=text, font=(FONT, 9, "bold"),
                 width=4, height=2, relief="flat", bd=0, cursor="hand2",
+                highlightthickness=1, highlightbackground=button_border,
+                highlightcolor=button_border,
                 bg=background, fg=foreground, activebackground=hover_bg,
                 activeforeground=text_color,
                 command=lambda chosen_date=selected_date: app._select_calendar_date(chosen_date),

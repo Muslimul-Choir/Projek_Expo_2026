@@ -5,6 +5,7 @@ from tkinter import ttk
 NAVY, BLUE, BG, WHITE = "#0F294A", "#2563EB", "#F3F6FC", "#FFFFFF"
 GREEN, RED, ORANGE = "#10B981", "#E11D48", "#D97706"
 TEXT, MUTED, BORDER = "#1E293B", "#64748B", "#E2E8F0"
+BUTTON_BORDER = "#7C8BA1"
 PURPLE_LIGHT, ORANGE_LIGHT = "#EFF6FF", "#FEF3C7"
 BLUE_LIGHT = "#EFF6FF"
 RED_LIGHT, HOVER_LIGHT = "#FFE4E6", "#E0ECFF"
@@ -20,6 +21,8 @@ STATUS_LABELS = {"Pending": "Belum selesai", "Completed": "Selesai"}
 DARK_BG, DARK_CARD, DARK_TEXT, DARK_BODY, DARK_MUTED, DARK_BORDER = (
     "#0B1120", "#131C31", "#F1F5F9", "#CBD5E1", "#94A3B8", "#22304A"
 )
+DARK_BUTTON_BORDER = "#64748B"
+DARK_NAVY_BUTTON, DARK_NAVY_BUTTON_HOVER = "#1E3A5F", "#274770"
 DARK_SURFACE, DARK_BLUE_LIGHT, DARK_HOVER = "#1A2740", "#162847", "#243653"
 DARK_RED_LIGHT, DARK_ORANGE_LIGHT, DARK_GREEN_LIGHT = (
     "#3F2431", "#3D321E", "#1D3A32"
@@ -34,6 +37,7 @@ _LIGHT_DARK_COLORS = {
     TEXT: DARK_BODY,
     MUTED: DARK_MUTED,
     BORDER: DARK_BORDER,
+    BUTTON_BORDER: DARK_BUTTON_BORDER,
     SLATE_LIGHT: DARK_SURFACE,
     BLUE_LIGHT: DARK_BLUE_LIGHT,
     PURPLE_LIGHT: DARK_BLUE_LIGHT,
@@ -61,6 +65,16 @@ _FOREGROUND_OPTIONS = {
 def theme_color(color, dark=False):
     color_map = _LIGHT_DARK_COLORS if dark else _DARK_LIGHT_COLORS
     return color_map.get(color, color)
+
+
+def theme_button_color(color, dark=False):
+    if not dark:
+        return color
+    if color == NAVY:
+        return DARK_NAVY_BUTTON
+    if color == SIDEBAR_ACTIVE:
+        return DARK_NAVY_BUTTON_HOVER
+    return theme_color(color, dark)
 
 
 def theme_foreground(color, dark=False):
@@ -176,7 +190,10 @@ def setup_styles(root, dark=False):
             foreground=WHITE,
             font=(FONT, 10, "bold"),
             padding=(14, 7),
-            borderwidth=0,
+            borderwidth=1,
+            bordercolor=hover,
+            lightcolor=hover,
+            darkcolor=hover,
             focusthickness=0,
         )
         style.map(
@@ -194,7 +211,10 @@ def setup_styles(root, dark=False):
         foreground=fg_text,
         font=(FONT, 10, "bold"),
         padding=(14, 7),
-        borderwidth=0,
+        borderwidth=1,
+        bordercolor=theme_color(BUTTON_BORDER, dark),
+        lightcolor=theme_color(BUTTON_BORDER, dark),
+        darkcolor=theme_color(BUTTON_BORDER, dark),
         focusthickness=0,
     )
     style.map(
@@ -212,7 +232,10 @@ def setup_styles(root, dark=False):
         foreground=fg_text,
         font=(FONT, 9, "bold"),
         padding=(10, 4),
-        borderwidth=0,
+        borderwidth=1,
+        bordercolor=theme_color(BUTTON_BORDER, dark),
+        lightcolor=theme_color(BUTTON_BORDER, dark),
+        darkcolor=theme_color(BUTTON_BORDER, dark),
         focusthickness=0,
     )
     style.map(

@@ -2,7 +2,10 @@
 import random
 import tkinter as tk
 
-from gui.theme import theme_color, theme_foreground
+from gui.theme import (
+    BUTTON_BORDER, SLATE_LIGHT, theme_button_color, theme_color,
+    theme_foreground,
+)
 
 
 def hex_to_rgb(hex_color):
@@ -60,7 +63,11 @@ def make_rounded_button(
     hover_bg = hover_bg or lerp_color(bg, "#000000", 0.16)
     gloss_color = lerp_color(bg, "#FFFFFF", 0.28)
     gloss_hover = lerp_color(hover_bg, "#FFFFFF", 0.34)
-    rim_color = lerp_color(bg, "#FFFFFF", 0.48)
+    rim_color = (
+        BUTTON_BORDER
+        if bg == SLATE_LIGHT
+        else lerp_color(bg, "#FFFFFF", 0.48)
+    )
     shadow_color = lerp_color(parent_bg, "#0F172A", 0.14)
 
     canvas = tk.Canvas(
@@ -125,11 +132,16 @@ def make_rounded_button(
             command()
 
     def apply_theme(dark):
-        button_bg = theme_color(bg, dark)
-        button_hover = theme_color(hover_bg, dark)
+        button_bg = theme_button_color(bg, dark)
+        button_hover = theme_button_color(hover_bg, dark)
         button_gloss = lerp_color(button_bg, "#FFFFFF", 0.28)
         button_gloss_hover = lerp_color(button_hover, "#FFFFFF", 0.34)
-        parent_surface = theme_color(parent_bg, dark)
+        button_rim = (
+            theme_color(BUTTON_BORDER, dark)
+            if bg == SLATE_LIGHT
+            else lerp_color(button_bg, "#FFFFFF", 0.48)
+        )
+        parent_surface = theme_color(parent_bg, dark) if dark else parent_bg
         palette.update(
             bg=button_bg,
             hover=button_hover,
@@ -141,14 +153,14 @@ def make_rounded_button(
         canvas.itemconfigure(
             rect_id,
             fill=lerp_color(button_bg, button_hover, progress),
-            outline=lerp_color(button_bg, "#FFFFFF", 0.48),
+            outline=button_rim,
         )
         canvas.itemconfigure(
             gloss_id,
             fill=lerp_color(button_gloss, button_gloss_hover, progress),
         )
-        canvas.itemconfigure(
-            text_id, fill=theme_foreground(fg, dark))
+        text_color = theme_foreground(fg, dark) if dark else fg
+        canvas.itemconfigure(text_id, fill=text_color)
         canvas.itemconfigure(
             shadow_id, fill=lerp_color(parent_surface, "#0F172A", 0.14))
 

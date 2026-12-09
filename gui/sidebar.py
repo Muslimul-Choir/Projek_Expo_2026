@@ -100,6 +100,8 @@ def build_sidebar(parent, app):
         bg=SIDEBAR_ACTIVE, fg=SIDEBAR_TEXT,
         activebackground=SIDEBAR_HOVER, activeforeground=WHITE,
         relief="flat", bd=0, pady=7, cursor="hand2",
+        highlightthickness=1, highlightbackground=SIDEBAR_DIVIDER,
+        highlightcolor=SIDEBAR_DIVIDER,
         command=app.toggle_theme,
     )
     app.theme_toggle_btn.pack(fill="x", pady=(0, 10))

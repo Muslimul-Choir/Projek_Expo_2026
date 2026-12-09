@@ -13,7 +13,9 @@ import gui.application as app_module
 import main as entrypoint
 from gui.constants import MONTHS
 from gui.theme import (
-    BG, BLUE, DARK_BG, DARK_CARD, DARK_SURFACE, DARK_TEXT, NAVY,
+    BG, BLUE, BUTTON_BORDER, DARK_BG, DARK_BUTTON_BORDER, DARK_CARD,
+    DARK_NAVY_BUTTON,
+    DARK_SURFACE, DARK_TEXT, NAVY,
     SIDEBAR_ACTIVE, SLATE_LIGHT,
 )
 
@@ -187,6 +189,170 @@ class TestSmartTodoGUI(unittest.TestCase):
             self.app.task_tree.set(item, "priority") == "Tinggi"
             for item in self.app.task_tree.get_children()
         ))
+
+    def test_dashboard_buttons_restore_colors_after_theme_toggle(self):
+        button_canvases = {}
+
+        def find_dashboard_buttons(widget):
+            if isinstance(widget, app_module.tk.Canvas):
+                labels = [
+                    widget.itemcget(item, "text")
+                    for item in widget.find_all()
+                    if widget.type(item) == "text"
+                ]
+                for label in ("Mode Fokus", "Atur jenis tugas"):
+                    if label in labels:
+                        button_canvases[label] = widget
+            for child in widget.winfo_children():
+                find_dashboard_buttons(child)
+
+        find_dashboard_buttons(self.app.pages["dashboard"])
+        self.assertEqual(
+            set(button_canvases), {"Mode Fokus", "Atur jenis tugas"})
+        original_fills = {
+            label: canvas.itemcget(canvas.find_all()[1], "fill").lower()
+            for label, canvas in button_canvases.items()
+        }
+
+        self.app.toggle_theme()
+        self.app.update()
+        self.assertTrue(self.app._dark_mode)
+        self.assertTrue(all(
+            canvas.itemcget(canvas.find_all()[1], "fill") != original_fills[label]
+            for label, canvas in button_canvases.items()
+        ))
+
+        self.app.toggle_theme()
+        self.app.update()
+        self.assertFalse(self.app._dark_mode)
+        self.assertEqual(
+            {
+                label: canvas.itemcget(
+                    canvas.find_all()[1], "fill").lower()
+                for label, canvas in button_canvases.items()
+            },
+            original_fills,
+        )
+
+    def test_neutral_buttons_keep_visible_edges_in_both_themes(self):
+        rounded_shape = self.app.reset_filters_button.find_all()[1]
+        self.assertEqual(
+            self.app.reset_filters_button.itemcget(
+                rounded_shape, "outline").lower(),
+            BUTTON_BORDER.lower(),
+        )
+        calendar_button = next(
+            widget for widget in self.app._calendar_grid.winfo_children()
+            if isinstance(widget, app_module.tk.Button)
+        )
+        self.assertEqual(
+            calendar_button.cget("highlightbackground").lower(),
+            BUTTON_BORDER.lower(),
+        )
+
+        calendar_backgrounds = [
+            widget.cget("bg").lower()
+            for widget in self.app._calendar_grid.winfo_children()
+            if isinstance(widget, app_module.tk.Button)
+        ]
+        self.assertIn(SLATE_LIGHT.lower(), calendar_backgrounds)
+
+        self.app.toggle_theme()
+        self.app.update()
+        rounded_shape = self.app.reset_filters_button.find_all()[1]
+        self.assertEqual(
+            self.app.reset_filters_button.itemcget(
+                rounded_shape, "outline").lower(),
+            DARK_BUTTON_BORDER.lower(),
+        )
+        self.assertEqual(
+            ttk.Style(self.app).lookup("Ghost.TButton", "bordercolor").lower(),
+            DARK_BUTTON_BORDER.lower(),
+        )
+        calendar_button = next(
+            widget for widget in self.app._calendar_grid.winfo_children()
+            if isinstance(widget, app_module.tk.Button)
+        )
+        self.assertEqual(
+            calendar_button.cget("highlightbackground").lower(),
+            DARK_BUTTON_BORDER.lower(),
+        )
+        calendar_backgrounds = [
+            widget.cget("bg").lower()
+            for widget in self.app._calendar_grid.winfo_children()
+            if isinstance(widget, app_module.tk.Button)
+        ]
+        self.assertIn(DARK_SURFACE.lower(), calendar_backgrounds)
+
+        self.app.toggle_theme()
+        self.app.update()
+        rounded_shape = self.app.reset_filters_button.find_all()[1]
+        self.assertEqual(
+            self.app.reset_filters_button.itemcget(
+                rounded_shape, "outline").lower(),
+            BUTTON_BORDER.lower(),
+        )
+        self.assertEqual(
+            ttk.Style(self.app).lookup("Ghost.TButton", "bordercolor").lower(),
+            BUTTON_BORDER.lower(),
+        )
+
+    def test_edit_button_keeps_contrast_in_dark_theme(self):
+        edit_button = None
+
+        def find_edit_button(widget):
+            nonlocal edit_button
+            if isinstance(widget, app_module.tk.Canvas):
+                labels = [
+                    widget.itemcget(item, "text")
+                    for item in widget.find_all()
+                    if widget.type(item) == "text"
+                ]
+                if "✎  Ubah" in labels:
+                    edit_button = widget
+            for child in widget.winfo_children():
+                find_edit_button(child)
+
+        find_edit_button(self.app.pages["tasks"])
+        self.assertIsNotNone(edit_button)
+
+        shape_id = edit_button.find_all()[1]
+        text_id = next(
+            item for item in edit_button.find_all()
+            if edit_button.type(item) == "text"
+        )
+        self.assertEqual(edit_button.itemcget(shape_id, "fill").lower(), NAVY.lower())
+        self.assertEqual(edit_button.itemcget(text_id, "fill").lower(), "#ffffff")
+
+        self.app.toggle_theme()
+        self.app.update()
+        self.assertEqual(
+            edit_button.itemcget(shape_id, "fill").lower(),
+            DARK_NAVY_BUTTON.lower(),
+        )
+        self.assertEqual(edit_button.itemcget(text_id, "fill").lower(), "#ffffff")
+
+    def test_date_picker_buttons_follow_the_selected_theme(self):
+        self.app.open_form()
+        self.app.date_picker_button.invoke()
+        popup = self.app._date_picker_window
+        grid = popup.winfo_children()[0].winfo_children()[1]
+        day_buttons = [
+            widget for widget in grid.winfo_children()
+            if isinstance(widget, app_module.tk.Button)
+        ]
+        self.assertIn(
+            SLATE_LIGHT.lower(),
+            [button.cget("bg").lower() for button in day_buttons],
+        )
+
+        self.app.toggle_theme()
+        self.app.update()
+        self.assertIn(
+            DARK_SURFACE.lower(),
+            [button.cget("bg").lower() for button in day_buttons],
+        )
+        self.app.cancel_form()
 
     def test_localized_priority_stays_compatible_with_model(self):
         self.app.open_form()
