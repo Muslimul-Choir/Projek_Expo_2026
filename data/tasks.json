@@ -1,5 +1,5 @@
 {
-  "next_id": 1,
+  "next_id": 2,
   "subjects": [
     "Pekerjaan",
     "Pribadi",
@@ -9,5 +9,16 @@
     "Kesehatan",
     "Tes"
   ],
-  "tasks": []
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Tugas agama",
+      "description": "pkm membuat artikel",
+      "subject": "Pekerjaan",
+      "deadline": "2026-12-16 23:59",
+      "priority": "High",
+      "status": "Pending",
+      "created": "2026-12-16 14:29"
+    }
+  ]
 }

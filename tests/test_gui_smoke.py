@@ -14,9 +14,8 @@ import main as entrypoint
 from gui.constants import MONTHS
 from gui.theme import (
     BG, BLUE, BUTTON_BORDER, DARK_BG, DARK_BUTTON_BORDER, DARK_CARD,
-    DARK_NAVY_BUTTON,
-    DARK_SURFACE, DARK_TEXT, NAVY,
-    SIDEBAR_ACTIVE, SLATE_LIGHT,
+    DARK_NAVY_BUTTON, DARK_SURFACE, DARK_TEXT, NAVY, SIDEBAR_ACTIVE,
+    SLATE_LIGHT, TEXT,
 )
 
 
@@ -296,6 +295,50 @@ class TestSmartTodoGUI(unittest.TestCase):
             ttk.Style(self.app).lookup("Ghost.TButton", "bordercolor").lower(),
             BUTTON_BORDER.lower(),
         )
+
+    def test_task_form_ghost_buttons_have_contrast_in_both_themes(self):
+        self.app.open_form()
+        form_buttons = []
+
+        def collect_buttons(widget):
+            if isinstance(widget, ttk.Button):
+                form_buttons.append(widget)
+            for child in widget.winfo_children():
+                collect_buttons(child)
+
+        collect_buttons(self.app._form_window)
+        button_styles = {
+            button.cget("style") for button in form_buttons
+        }
+        self.assertIn("Ghost.TButton", button_styles)
+        self.assertIn("SmallGhost.TButton", button_styles)
+
+        style = ttk.Style(self.app)
+        for dark, expected_background, expected_foreground in (
+            (False, SLATE_LIGHT, TEXT),
+            (True, DARK_SURFACE, DARK_TEXT),
+            (False, SLATE_LIGHT, TEXT),
+        ):
+            if self.app._dark_mode != dark:
+                self.app.toggle_theme()
+            self.assertEqual(
+                style.lookup("Ghost.TButton", "background").lower(),
+                expected_background.lower(),
+            )
+            self.assertEqual(
+                style.lookup("Ghost.TButton", "foreground").lower(),
+                expected_foreground.lower(),
+            )
+            self.assertEqual(
+                style.lookup("SmallGhost.TButton", "background").lower(),
+                expected_background.lower(),
+            )
+            self.assertEqual(
+                style.lookup("SmallGhost.TButton", "foreground").lower(),
+                expected_foreground.lower(),
+            )
+
+        self.app.cancel_form()
 
     def test_edit_button_keeps_contrast_in_dark_theme(self):
         edit_button = None

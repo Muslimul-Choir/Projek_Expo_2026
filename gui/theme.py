@@ -207,7 +207,7 @@ def setup_styles(root, dark=False):
 
     style.configure(
         "Ghost.TButton",
-        background=theme_color(SLATE_LIGHT, dark),
+        background=DARK_SURFACE if dark else SLATE_LIGHT,
         foreground=fg_text,
         font=(FONT, 10, "bold"),
         padding=(14, 7),
@@ -228,7 +228,7 @@ def setup_styles(root, dark=False):
 
     style.configure(
         "SmallGhost.TButton",
-        background=theme_color(SLATE_LIGHT, dark),
+        background=DARK_SURFACE if dark else SLATE_LIGHT,
         foreground=fg_text,
         font=(FONT, 9, "bold"),
         padding=(10, 4),
